@@ -62,13 +62,13 @@ test('cria projeto via interface, persiste arte e exporta MP4 com áudio', async
   const current = await page.request.get(path).then(response => response.json());
   const scene = current.scenes[0];
   await page.getByRole('button', { name: 'Prompt Architect', exact: true }).click();
-  await page.getByLabel('Take', { exact: true }).selectOption(scene.id);
+  await page.getByRole('combobox', { name: 'Take', exact: true }).selectOption(scene.id);
   await page.getByRole('button', { name: 'Adaptar prompt' }).click();
   await expect(page.getByRole('textbox', { name: 'Prompt de produção' })).toHaveValue(/Take: Abertura/);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Prompt salvo');
   await page.reload();
-  await page.getByLabel('Take', { exact: true }).selectOption(scene.id);
+  await page.getByRole('combobox', { name: 'Take', exact: true }).selectOption(scene.id);
   await expect(page.getByRole('textbox', { name: 'Prompt de produção' })).toHaveValue(/Take: Abertura/);
 
   expect((await page.request.put(`${path}/records`, { data: { module: 'text', values: { text: 'Teste de título', overlay: 'true', animation: 'Fade' } } })).ok()).toBeTruthy();
@@ -98,6 +98,11 @@ test('abre os 26 módulos a partir da navegação', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Nome do projeto' }).fill('Projeto de navegação');
   await page.getByRole('dialog').getByRole('button', { name: 'Criar projeto' }).click();
   await expect(page.getByRole('heading', { name: 'Projeto de navegação' })).toBeVisible();
+  await page.getByRole('button', { name: 'Storyboard Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'Escrever takes em lote' }).click();
+  await page.getByRole('textbox', { name: 'Título | segundos | descrição' }).fill('Abertura | 3 | Plano geral\nFechamento | 2 | Plano detalhe');
+  await page.getByRole('button', { name: 'Adicionar takes revisados' }).click();
+  await expect(page.getByRole('status')).toContainText('Takes adicionados');
   for (const { name } of modules) {
     await page.getByRole('button', { name, exact: true }).and(page.locator('.nav-item')).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();

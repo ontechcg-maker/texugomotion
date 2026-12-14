@@ -196,7 +196,8 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     admin(req);
     const input = z.object({ provider: generationProvider, prompt: text, ratio: z.enum(['16:9', '9:16']), imageId: uuid.optional() }).parse(await json(req));
     if (!generationConfig()[input.provider]) throw new HttpError(503, 'O gerador precisa de configuração no servidor.');
-    if (input.provider === 'runway' && input.prompt.length > 1000) throw new HttpError(422, 'O prompt Runway deve ter até 1.000 caracteres.');
+    const limit = { runway: 1000, kling: 2500, hailuo: 2000, luma: 5000, flux: 6000, veo: 6000 }[input.provider];
+    if (input.prompt.length > limit) throw new HttpError(422, `O prompt deve ter até ${limit} caracteres para este gerador.`);
     const { rows: [usage] } = await db().query('SELECT count(*)::int FROM generations WHERE project_id=$1', [id]);
     if (usage.count >= 40) throw new HttpError(422, 'Limite de 40 gerações por projeto atingido.');
     let image: Asset | undefined;

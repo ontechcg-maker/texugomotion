@@ -167,8 +167,16 @@ function Assets({ detail, busy, run, refresh }: ProductionProps) {
   </div>;
 }
 
-const generators: Record<string, GenerationProvider> = { Runway: 'runway', 'Google Flow / Veo': 'veo', FLUX: 'flux' };
-const generatorLabels: Record<GenerationProvider, string> = { runway: 'Runway', veo: 'Veo', flux: 'FLUX' };
+const generators: Partial<Record<string, GenerationProvider>> = { Runway: 'runway', 'Google Flow / Veo': 'veo', FLUX: 'flux', 'Kling AI': 'kling', 'Luma AI': 'luma', Hailuo: 'hailuo' };
+const generatorLabels: Record<GenerationProvider, string> = { runway: 'Runway', veo: 'Veo', flux: 'FLUX', kling: 'Kling AI', luma: 'Luma AI', hailuo: 'Hailuo' };
+const generatorNotes: Record<GenerationProvider, string> = {
+  runway: 'Gen-4 Turbo · 5 segundos · até 1.000 caracteres · imagem inicial obrigatória.',
+  veo: 'API Gemini · duração determinada pelo modelo do servidor · imagem inicial opcional.',
+  flux: 'FLUX 1.1 Pro · JPEG estático em 1024 × 576 ou 576 × 1024.',
+  kling: 'Image to Video · 5 segundos · até 2.500 caracteres · proporção da imagem inicial.',
+  luma: 'Ray 2 · texto para vídeo · 720p · 5 segundos.',
+  hailuo: 'MiniMax Hailuo 2.3 · texto para vídeo · 768p · 6 segundos · até 2.000 caracteres.',
+};
 
 function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: ProductionProps) {
   const [platform, setPlatform] = useState(detail.records.prompts?.platform || platforms[0]);
@@ -185,6 +193,7 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
   }
   const base = `/api/projects/${detail.project.id}`;
   const provider = generators[platform];
+  const imageMode = provider === 'veo' || provider === 'runway' || provider === 'kling';
   const [configured, setConfigured] = useState<Partial<Record<GenerationProvider, boolean>>>({});
   const [generatorRatio, setGeneratorRatio] = useState<'16:9' | '9:16'>(detail.project.settings.ratio === '9:16' ? '9:16' : '16:9');
   const [imageId, setImageId] = useState('');
@@ -215,13 +224,13 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
     </section>
     {provider && <section className="panel roomy form-stack">
       <div className="panel-title"><h2>Gerar com {generatorLabels[provider]}</h2><Sparkles size={18} /></div>
-      <p className="panel-note">{provider === 'runway' ? 'Gen-4 Turbo · 5 segundos por take · até 1.000 caracteres · imagem inicial obrigatória.' : provider === 'veo' ? 'Veo pela API Gemini · duração determinada pelo modelo do servidor · imagem inicial opcional.' : 'FLUX 1.1 Pro · imagem JPEG estática em 1024 × 576 ou 576 × 1024.'} {configured[provider] ? '' : 'Configure a credencial do gerador no servidor para habilitar.'}</p>
-      <Field label="Proporção da geração"><select value={generatorRatio} onChange={event => setGeneratorRatio(event.target.value as typeof generatorRatio)}><option>16:9</option><option>9:16</option></select></Field>
-      {provider !== 'flux' && <Field label="Imagem inicial"><select value={imageId} onChange={event => setImageId(event.target.value)}><option value="">Selecione PNG ou JPEG</option>{detail.assets.filter(asset => ['image/png', 'image/jpeg'].includes(asset.mime) && asset.size <= 4 * 1024 * 1024).map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>}
-      <div className="form-actions start"><button className="btn gold" disabled={busy || !prompt.trim() || !configured[provider] || (provider === 'runway' && (!imageId || prompt.length > 1000))} onClick={() => {
+      <p className="panel-note">{generatorNotes[provider]} {configured[provider] ? '' : 'Configure a credencial do gerador no servidor para habilitar.'}</p>
+      {provider !== 'kling' && provider !== 'hailuo' && <Field label="Proporção da geração"><select value={generatorRatio} onChange={event => setGeneratorRatio(event.target.value as typeof generatorRatio)}><option>16:9</option><option>9:16</option></select></Field>}
+      {imageMode && <Field label="Imagem inicial"><select value={imageId} onChange={event => setImageId(event.target.value)}><option value="">Selecione PNG ou JPEG</option>{detail.assets.filter(asset => ['image/png', 'image/jpeg'].includes(asset.mime) && asset.size <= 4 * 1024 * 1024).map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>}
+      <div className="form-actions start"><button className="btn gold" disabled={busy || !prompt.trim() || !configured[provider] || ((provider === 'runway' || provider === 'kling') && !imageId) || (provider === 'runway' && prompt.length > 1000)} onClick={() => {
         if (!token) { authorize(); return; }
         void run(async () => {
-          await send(`${base}/generation`, 'POST', { provider, prompt, ratio: generatorRatio, imageId: provider !== 'flux' && imageId ? imageId : undefined }, token);
+          await send(`${base}/generation`, 'POST', { provider, prompt, ratio: generatorRatio, imageId: imageMode && imageId ? imageId : undefined }, token);
           await refresh();
         }, 'Geração enviada.');
       }}><Sparkles size={16} /> Iniciar geração</button></div>

@@ -58,9 +58,12 @@ O contexto enviado ao provedor textual inclui briefing, configurações, notas e
 | Runway | Prompt copiável ou Gen-4 Turbo com `RUNWAY_API_KEY`, imagem PNG/JPEG de até 4 MiB, 5 segundos por take e prompt de até 1.000 caracteres |
 | FLUX | Prompt copiável ou FLUX 1.1 Pro com `BFL_API_KEY`, saída JPEG 1024 × 576 ou 576 × 1024 |
 | ElevenLabs | Prompt/texto copiável ou locução com `ELEVENLABS_API_KEY` e ID de voz, no Sound Design Studio |
-| Kling AI, Luma AI, Hailuo, Midjourney e Suno | Prompt formatado e copiável seguido de importação do resultado externo |
+| Kling AI | Prompt copiável ou imagem para vídeo de 5 segundos com `KLING_ACCESS_KEY`, `KLING_SECRET_KEY` e `KLING_MODEL` opcional |
+| Luma AI | Prompt copiável ou texto para vídeo Ray 2 de 5 segundos com `LUMA_API_KEY` |
+| Hailuo | Prompt copiável ou texto para vídeo Hailuo 2.3 de 6 segundos com `MINIMAX_API_KEY` |
+| Midjourney e Suno | Prompt formatado e copiável seguido de importação do resultado externo |
 
-Em Veo, Runway e FLUX, use **Consultar e importar** quando a tarefa remota terminar. A duração, a proporção e o tamanho produzidos pelo gerador podem diferir dos parâmetros da entrega. Os downloads automáticos aceitam HTTPS nos domínios de mídia previstos para cada integração. Caso um provedor use um novo domínio ou entregue um arquivo acima do limite, baixe e prepare o resultado externamente para a importação. As integrações foram verificadas com respostas controladas nos testes. É necessário validar cada serviço com as credenciais e modelos liberados na conta antes da publicação comercial.
+Nas integrações de geração assíncrona, use **Consultar e importar** quando a tarefa remota terminar. A duração, a proporção e o tamanho produzidos pelo gerador podem diferir dos parâmetros da entrega. Os downloads automáticos aceitam HTTPS nos domínios de mídia previstos para cada integração. Caso um provedor use um novo domínio ou entregue um arquivo acima do limite, baixe e prepare o resultado externamente para a importação. As integrações foram verificadas com respostas controladas nos testes. É necessário validar cada serviço com as credenciais e modelos liberados na conta antes da publicação comercial.
 
 ## Desenvolvimento local
 

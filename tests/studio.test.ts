@@ -97,3 +97,35 @@ test('permite revisar duração e descrição dos takes antes da inserção em l
   assert.deepEqual(parseStoryboard('Abertura | 1,5 | Câmera fixa'), [{ title: 'Abertura', duration: 1.5, notes: 'Câmera fixa' }]);
   assert.throws(() => parseStoryboard('Abertura | -1 | Descrição'), /linha 1/);
 });
+
+test('interpreta as tarefas Luma, Kling e Hailuo usando suas APIs', async context => {
+  const { checkGeneration, submitGeneration } = await import('../lib/generation');
+  const environment = { LUMA_API_KEY: 'luma-teste', KLING_ACCESS_KEY: 'kling-teste', KLING_SECRET_KEY: 'kling-segredo-teste', MINIMAX_API_KEY: 'minimax-teste' };
+  const previous = Object.fromEntries(Object.keys(environment).map(key => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  context.after(() => { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  const lumaId = 'c53e7571-a30b-4e37-a277-6a15f7b07d65';
+  context.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    const auth = new Headers(options.headers).get('authorization') ?? '';
+    if (url.includes('api.lumalabs.ai')) {
+      assert.equal(auth, 'Bearer luma-teste');
+      if (options.method === 'POST') return Response.json({ id: lumaId });
+      return Response.json({ state: 'completed', assets: { video: 'https://media.lumalabs.ai/asset.mp4' } });
+    }
+    if (url.includes('klingai.com')) {
+      const [, payload] = auth.split('.');
+      assert.equal(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')).iss, 'kling-teste');
+      return Response.json({ code: 0, data: { task_status: 'succeed', task_result: { videos: [{ url: 'https://media.klingai.com/test.mp4' }] } } });
+    }
+    assert.equal(auth, 'Bearer minimax-teste');
+    if (url.endsWith('/v1/video_generation')) return Response.json({ task_id: '123', base_resp: { status_code: 0 } });
+    if (url.includes('/query/')) return Response.json({ status: 'Success', file_id: '456', base_resp: { status_code: 0 } });
+    return Response.json({ file: { download_url: 'https://media.minimax.io/test.mp4' } });
+  });
+  const settings = { ratio: '16:9' as const, prompt: 'Estúdio em luz suave' };
+  assert.equal(await submitGeneration('luma', settings), lumaId);
+  assert.equal((await checkGeneration('luma', lumaId)).state, 'done');
+  assert.equal((await checkGeneration('kling', 'job-1')).state, 'done');
+  assert.equal(await submitGeneration('hailuo', settings), '123');
+  assert.equal((await checkGeneration('hailuo', '123')).state, 'done');
+});

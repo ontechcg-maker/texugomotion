@@ -1,10 +1,11 @@
+import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { HttpError } from './http';
 import { assetPath, maxUpload } from './media';
 import type { Asset } from './schemas';
 
-export const generationProvider = z.enum(['runway', 'veo', 'flux']);
+export const generationProvider = z.enum(['runway', 'veo', 'flux', 'kling', 'luma', 'hailuo']);
 export type GenerationProvider = z.output<typeof generationProvider>;
 export type Generation = { id: string; provider: GenerationProvider; status: 'pending' | 'done' | 'failed'; assetId: string | null; error: string | null; createdAt: string };
 type Settings = { ratio: '16:9' | '9:16'; prompt: string; image?: Asset };
@@ -14,12 +15,26 @@ type RemoteState = { state: 'pending' | 'failed' } | { state: 'done'; media: Rem
 const googleOrigin = 'https://generativelanguage.googleapis.com';
 const runwayOrigin = 'https://api.dev.runwayml.com';
 const fluxOrigin = 'https://api.bfl.ai';
+const klingOrigin = 'https://api-singapore.klingai.com';
+const lumaOrigin = 'https://api.lumalabs.ai';
+const hailuoOrigin = 'https://api.minimax.io';
+const idPattern = /^[a-zA-Z0-9_-]{1,150}$/;
+
+function klingToken() {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ iss: process.env.KLING_ACCESS_KEY, nbf: now - 5, exp: now + 600 })}`;
+  return `${unsigned}.${createHmac('sha256', process.env.KLING_SECRET_KEY!).update(unsigned).digest('base64url')}`;
+}
 
 export function generationConfig() {
   return {
     runway: Boolean(process.env.RUNWAY_API_KEY),
     veo: Boolean(process.env.GEMINI_API_KEY && process.env.VEO_MODEL),
     flux: Boolean(process.env.BFL_API_KEY),
+    kling: Boolean(process.env.KLING_ACCESS_KEY && process.env.KLING_SECRET_KEY),
+    luma: Boolean(process.env.LUMA_API_KEY),
+    hailuo: Boolean(process.env.MINIMAX_API_KEY),
   };
 }
 
@@ -27,6 +42,9 @@ function headers(provider: GenerationProvider) {
   if (!generationConfig()[provider]) throw new HttpError(503, 'Configure a credencial e o modelo do gerador no servidor.');
   const common = { 'Content-Type': 'application/json' };
   if (provider === 'runway') return { ...common, Authorization: `Bearer ${process.env.RUNWAY_API_KEY}`, 'X-Runway-Version': '2024-11-06' };
+  if (provider === 'kling') return { ...common, Authorization: `Bearer ${klingToken()}` };
+  if (provider === 'luma') return { ...common, Authorization: `Bearer ${process.env.LUMA_API_KEY}` };
+  if (provider === 'hailuo') return { ...common, Authorization: `Bearer ${process.env.MINIMAX_API_KEY}` };
   if (provider === 'veo') return { ...common, 'x-goog-api-key': process.env.GEMINI_API_KEY! };
   return { ...common, 'x-key': process.env.BFL_API_KEY! };
 }
@@ -81,8 +99,24 @@ export async function submitGeneration(provider: GenerationProvider, settings: S
     });
     return safeUrl(valid(z.object({ polling_url: z.string() }), payload).polling_url, host => host === 'api.bfl.ai' || /^api\.[a-z0-9-]+\.bfl\.ai$/.test(host));
   }
+  if (provider === 'luma') {
+    const payload = await responseData(`${lumaOrigin}/dream-machine/v1/generations/video`, {
+      method: 'POST', headers: authorization,
+      body: JSON.stringify({ prompt: settings.prompt, model: 'ray-2', aspect_ratio: settings.ratio, duration: '5s', resolution: '720p', loop: false }),
+    });
+    return valid(z.object({ id: z.uuid() }), payload).id;
+  }
+  if (provider === 'hailuo') {
+    const payload = await responseData(`${hailuoOrigin}/v1/video_generation`, {
+      method: 'POST', headers: authorization,
+      body: JSON.stringify({ prompt: settings.prompt, model: 'MiniMax-Hailuo-2.3', resolution: '768P', duration: 6, prompt_optimizer: false }),
+    });
+    const result = valid(z.object({ task_id: z.string().regex(idPattern).optional(), base_resp: z.object({ status_code: z.number() }) }), payload);
+    if (result.base_resp.status_code !== 0 || !result.task_id) throw new HttpError(502, `MiniMax retornou o código ${result.base_resp.status_code}.`);
+    return result.task_id;
+  }
   const image = settings.image;
-  if (provider === 'runway' && !image) throw new HttpError(422, 'Runway exige uma imagem inicial PNG ou JPEG.');
+  if ((provider === 'runway' || provider === 'kling') && !image) throw new HttpError(422, 'O gerador exige uma imagem inicial PNG ou JPEG.');
   if (image && (!['image/png', 'image/jpeg'].includes(image.mime) || image.size > 4 * 1024 * 1024)) throw new HttpError(422, 'A imagem inicial deve ser PNG ou JPEG de até 4 MiB.');
   const encoded = image ? (await readFile(assetPath(image.id))).toString('base64') : undefined;
   if (provider === 'runway') {
@@ -91,6 +125,15 @@ export async function submitGeneration(provider: GenerationProvider, settings: S
       body: JSON.stringify({ model: 'gen4_turbo', promptImage: `data:${image!.mime};base64,${encoded}`, promptText: settings.prompt, ratio: settings.ratio === '16:9' ? '1280:720' : '720:1280', duration: 5 }),
     });
     return valid(z.object({ id: z.uuid() }), payload).id;
+  }
+  if (provider === 'kling') {
+    const payload = await responseData(`${klingOrigin}/v1/videos/image2video`, {
+      method: 'POST', headers: authorization,
+      body: JSON.stringify({ image: encoded, prompt: settings.prompt, model_name: process.env.KLING_MODEL || 'kling-v1-6', mode: 'std', duration: '5' }),
+    });
+    const result = valid(z.object({ code: z.number(), data: z.object({ task_id: z.string().regex(idPattern) }).optional() }), payload);
+    if (result.code !== 0 || !result.data) throw new HttpError(502, `Kling retornou o código ${result.code}.`);
+    return result.data.task_id;
   }
   const model = valid(z.string().regex(/^veo-[a-z\d.\-]+$/), process.env.VEO_MODEL);
   const payload = await responseData(`${googleOrigin}/v1beta/models/${model}:predictLongRunning`, {
@@ -121,6 +164,39 @@ export async function checkGeneration(provider: GenerationProvider, remote: stri
     if (result.status !== 'Ready') return { state: 'pending' };
     const location = safeUrl(result.result?.sample ?? '', host => host.endsWith('.blob.core.windows.net') || host.endsWith('.bfl.ai') || host.endsWith('.lithic.ai') || host.endsWith('.r2.cloudflarestorage.com'));
     return { state: 'done', media: { location, mime: 'image/jpeg', name: 'Imagem FLUX.jpg' } };
+  }
+  if (provider === 'luma') {
+    const id = valid(z.uuid(), remote);
+    const result = valid(z.object({ state: z.string(), assets: z.object({ video: z.string().nullable().optional() }).nullable().optional() }),
+      await responseData(`${lumaOrigin}/dream-machine/v1/generations/${id}`, { headers: authorization }));
+    if (result.state === 'failed') return { state: 'failed' };
+    if (result.state !== 'completed') return { state: 'pending' };
+    const location = safeUrl(result.assets?.video ?? '', host => host.endsWith('.lumalabs.ai') || host.endsWith('.luma.ai') || host.endsWith('.cloudfront.net'));
+    return { state: 'done', media: { location, mime: 'video/mp4', name: 'Vídeo Luma.mp4' } };
+  }
+  if (provider === 'kling') {
+    const id = valid(z.string().regex(idPattern), remote);
+    const result = valid(z.object({ code: z.number(), data: z.object({
+      task_status: z.string(), task_result: z.object({ videos: z.array(z.object({ url: z.string() })).optional() }).optional(),
+    }).optional() }), await responseData(`${klingOrigin}/v1/videos/image2video/${id}`, { headers: authorization }));
+    if (result.code !== 0 || !result.data) throw new HttpError(502, `Kling retornou o código ${result.code}.`);
+    if (result.data.task_status === 'failed') return { state: 'failed' };
+    if (result.data.task_status !== 'succeed') return { state: 'pending' };
+    const location = safeUrl(result.data.task_result?.videos?.[0]?.url ?? '', host => host.endsWith('.klingai.com') || host.endsWith('.kwaicdn.com') || host.endsWith('.kwimgs.com') || host.endsWith('.myqcloud.com') || host.endsWith('.cloudfront.net'));
+    return { state: 'done', media: { location, mime: 'video/mp4', name: 'Vídeo Kling.mp4' } };
+  }
+  if (provider === 'hailuo') {
+    const id = valid(z.string().regex(idPattern), remote);
+    const result = valid(z.object({ status: z.string().optional(), file_id: z.string().regex(idPattern).nullable().optional(), base_resp: z.object({ status_code: z.number() }) }),
+      await responseData(`${hailuoOrigin}/v1/query/video_generation?task_id=${id}`, { headers: authorization }));
+    if (result.base_resp.status_code !== 0) throw new HttpError(502, `MiniMax retornou o código ${result.base_resp.status_code}.`);
+    if (result.status === 'Fail') return { state: 'failed' };
+    if (result.status !== 'Success') return { state: 'pending' };
+    if (!result.file_id) throw new HttpError(502, 'MiniMax retornou sem o arquivo de vídeo.');
+    const file = valid(z.object({ file: z.object({ download_url: z.string() }) }),
+      await responseData(`${hailuoOrigin}/v1/files/retrieve?file_id=${result.file_id}`, { headers: authorization }));
+    const location = safeUrl(file.file.download_url, host => host.endsWith('.minimax.io') || host.endsWith('.minimaxi.com') || host.endsWith('.minimax.chat') || host.endsWith('.myqcloud.com') || host.endsWith('.byteicdn.com') || host.endsWith('.cloudfront.net'));
+    return { state: 'done', media: { location, mime: 'video/mp4', name: 'Vídeo Hailuo.mp4' } };
   }
   const operation = valid(z.string().regex(/^models\/[\w.-]+\/operations\/[\w.-]+$/), remote);
   const result = valid(z.object({

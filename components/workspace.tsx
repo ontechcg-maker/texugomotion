@@ -43,6 +43,7 @@ export function Workspace() {
   const [sidebar, setSidebar] = useState(false);
   const installEvent = useRef<InstallEvent | null>(null);
   const active = useRef('');
+  const sessionBoot = useRef<Promise<Project[]> | undefined>(undefined);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const notify = useCallback((text: string, error?: boolean) => {
@@ -85,7 +86,11 @@ export function Workspace() {
 
   useEffect(() => {
     const saved = localStorage.getItem('texugo-active-project');
-    void loadProjects().then(items => {
+    sessionBoot.current ??= loadProjects().catch(error => {
+      sessionBoot.current = undefined;
+      throw error;
+    });
+    void sessionBoot.current.then(items => {
       if (!active.current && items.length) select(items.find(item => item.id === saved)?.id ?? items[0].id);
     }).catch(error => { setReady(false); notify(error.message, true); });
     const fromHash = () => {
@@ -129,6 +134,7 @@ export function Workspace() {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     await run(async () => {
+      await (sessionBoot.current ?? loadProjects());
       const settings = newMode === 'Social Ads Factory' ? { ...defaultSettings, ratio: '9:16' } : newMode === 'Quick Commercial' ? { ...defaultSettings, duration: 10 } : defaultSettings;
       const result = await send<{ project: Project }>('/api/projects', 'POST', { ...values, settings });
       await loadProjects();

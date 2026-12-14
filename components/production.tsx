@@ -5,7 +5,7 @@ import { ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, Check, ClipboardCheck,
 import { useEffect } from 'react';
 import type { GenerationProvider } from '@/lib/generation';
 import { type Project, type Scene } from '@/lib/schemas';
-import { cameras, dimensions, modes, platforms, quality, ratios, resolutions, stages } from '@/lib/studio';
+import { cameras, dimensions, modeDirections, modes, parseStoryboard, platforms, quality, ratios, resolutions, stages } from '@/lib/studio';
 import { assetUrl, Empty, Field, Media, Modal, TextField, request, send, type Detail } from './shared';
 import type { RoomActions } from './rooms';
 
@@ -57,8 +57,9 @@ const blankScene = { title: '', notes: '', camera: '', duration: 3, assetId: nul
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const fixed = (size: number) => `${(size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MiB`;
 
-function Scenes({ detail, id, busy, run, refresh, navigate }: ProductionProps) {
+function Scenes({ detail, id, busy, run, refresh, navigate, token, authorize }: ProductionProps) {
   const [edit, setEdit] = useState<Scene | 'new'>();
+  const [proposal, setProposal] = useState<string>();
   const [selection, setSelection] = useState(detail.scenes[0]?.id ?? '');
   const [removing, setRemoving] = useState<Scene>();
   const [draft, setDraft] = useState<Omit<Scene, 'id' | 'position'>>(blankScene);
@@ -103,6 +104,25 @@ function Scenes({ detail, id, busy, run, refresh, navigate }: ProductionProps) {
         <p className="panel-note">Takes somam {Number(total.toFixed(2))}s · Entrega final {detail.project.settings.duration}s</p>
       </> : <Empty icon="storyboard" title="Nenhum take adicionado">Adicione a primeira cena para começar a sequência.</Empty>}
     </section>
+    {id === 'storyboard' && <section className="panel roomy form-stack timeline-panel">
+      <div className="panel-title"><h2>Plano de takes</h2><Sparkles size={18} /></div>
+      <p className="panel-note">Escreva ou peça uma proposta de storyboard para revisar antes de adicionar à sequência. A chamada de IA exige o modelo de roteiro e o token administrativo.</p>
+      <div className="form-actions start"><button className="btn secondary" onClick={() => setProposal(proposal ?? '')}>Escrever takes em lote</button>
+        <button className="btn secondary" disabled={busy} onClick={() => {
+          if (!token) { authorize(); return; }
+          void run(async () => {
+            const instruction = `${modeDirections[detail.project.mode]} Proponha até 12 takes para ${detail.project.settings.duration}s. Entregue somente uma linha por take, no formato Título | segundos | descrição. Use segundos numéricos e nenhum caractere | na descrição.`;
+            const result = await send<{ answer: string }>(`/api/projects/${detail.project.id}/ai`, 'POST', { activity: 'roteiro', instruction }, token);
+            setProposal(result.answer);
+          });
+        }}><Sparkles size={16} /> Sugerir takes com IA</button></div>
+      {proposal !== undefined && <>
+        <Field label="Título | segundos | descrição"><textarea value={proposal} rows={5} maxLength={50_000} onChange={event => setProposal(event.target.value)} placeholder="Abertura | 3 | Plano geral do ambiente" /></Field>
+        <div className="form-actions start"><button className="btn gold" disabled={busy || !proposal.trim()} onClick={() => void run(async () => {
+          await send(`/api/projects/${detail.project.id}/storyboard`, 'POST', parseStoryboard(proposal)); await refresh(); setProposal(undefined);
+        }, 'Takes adicionados.')}>Adicionar takes revisados</button></div>
+      </>}
+    </section>}
     {edit && <Modal title={edit === 'new' ? 'Adicionar take' : 'Editar take'} close={() => setEdit(undefined)}>
       <form className="form-stack" onSubmit={save}>
         <TextField label="Nome do take" autoFocus value={draft.title} required maxLength={200} onChange={event => setDraft({ ...draft, title: event.target.value })} />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adaptPrompt } from '../lib/prompts';
 import { defaultSettings, projectInput, sceneInput, settings } from '../lib/schemas';
-import { dimensions, modes, moduleIds, motionStyles, platforms } from '../lib/studio';
+import { dimensions, modes, moduleIds, motionStyles, parseStoryboard, platforms } from '../lib/studio';
 import { complete, openRouterCatalog } from '../lib/providers';
 
 test('catálogo possui 26 módulos, 11 modos e 60 estilos distintos', () => {
@@ -91,4 +91,9 @@ test('contratos de geração oficiais mantêm credenciais restritas ao host do p
   assert.equal(status.state, 'done');
   if (status.state === 'done') assert.equal((await (await downloadGeneration(status.media)).getReader().read()).value?.length, 3);
   await assert.rejects(() => checkGeneration('flux', 'https://example.org'), /fora dos domínios autorizados/);
+});
+
+test('permite revisar duração e descrição dos takes antes da inserção em lote', () => {
+  assert.deepEqual(parseStoryboard('Abertura | 1,5 | Câmera fixa'), [{ title: 'Abertura', duration: 1.5, notes: 'Câmera fixa' }]);
+  assert.throws(() => parseStoryboard('Abertura | -1 | Descrição'), /linha 1/);
 });

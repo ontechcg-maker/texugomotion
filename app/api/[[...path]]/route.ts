@@ -132,6 +132,20 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
       });
     }
   }
+  if (action === 'storyboard' && req.method === 'POST') {
+    const planned = z.array(z.object({ title: z.string().trim().min(1).max(200), notes: text, duration: z.number().min(.1).max(300) })).min(1).max(12).parse(await json(req));
+    return transaction(async client => {
+      await client.query('SELECT id FROM projects WHERE id=$1 FOR UPDATE', [id]);
+      const { rows: [usage] } = await client.query('SELECT count(*)::int AS count,coalesce(max(position),0) AS position FROM scenes WHERE project_id=$1', [id]);
+      if (usage.count + planned.length > 40) throw new HttpError(422, 'O projeto aceita até 40 takes.');
+      for (const [index, take] of planned.entries()) {
+        await client.query(`INSERT INTO scenes (id,project_id,position,title,notes,camera,duration)
+          VALUES ($1,$2,$3,$4,$5,'',$6)`, [randomUUID(), id, usage.position + index + 1, take.title, take.notes, take.duration]);
+      }
+      await client.query('UPDATE projects SET updated_at=now() WHERE id=$1', [id]);
+      return { added: planned.length };
+    });
+  }
   if (action === 'assets' && req.method === 'POST' && !item) {
     const mime = req.headers.get('content-type') ?? '';
     if (!mediaTypes.includes(mime)) throw new HttpError(415, 'Formato de mídia não aceito.');

@@ -7,7 +7,7 @@ Estúdio audiovisual em português brasileiro, com Next.js, React, TypeScript, T
 1. Crie um projeto com um dos 11 modos e defina a proporção, a resolução, a duração e o FPS da entrega. O modo orienta os prompts e a direção assistida. Quick Commercial começa com 10 segundos. Social Ads Factory começa em 9:16.
 2. Importe referências no Asset Manager. Registre no Briefing, Brand Kit, Product Lock e Character Lock o que precisa permanecer consistente. Adicione somente as características comerciais verificadas.
 3. Use o AI Creative Director para montar a estratégia, o conceito e a direção de arte. Os estúdios de imagem e movimento salvam propriedades no projeto. As sugestões de IA precisam de revisão editorial.
-4. Cadastre os takes no Storyboard Studio. Selecione um take no Prompt Architect para criar e guardar o prompt correspondente. Gere na plataforma configurada ou copie o prompt para uso externo.
+4. Cadastre os takes no Storyboard Studio, individualmente ou em lote. É possível sugerir um plano com o modelo de roteiro e revisar o resultado antes de inserir os takes. Selecione um take no Prompt Architect para criar e guardar o prompt correspondente. Gere na plataforma configurada ou copie o prompt para uso externo.
 5. Importe os arquivos gerados e associe-os aos takes. Ajuste duração, ponto de entrada e ordem na timeline. No Sound Design Studio, associe música, locução e efeitos.
 6. Use o Scene Repair para documentar a correção de um take e preparar a regeneração. Revise a entrega no Quality Control. No Export Center, informe o token administrativo e enfileire o MP4.
 

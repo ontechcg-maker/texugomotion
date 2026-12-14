@@ -233,3 +233,5 @@ input[type=checkbox]{accent-color:var(--gold)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 @media(max-width:875px){.sidebar{visibility:hidden}.sidebar.open{visibility:visible}}
+
+.timeline-panel+.timeline-panel{margin-top:15px}

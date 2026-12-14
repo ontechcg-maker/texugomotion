@@ -90,3 +90,19 @@ test('cria projeto via interface, persiste arte e exporta MP4 com áudio', async
   expect((await page.request.delete(`${path}/assets/${asset.id}`)).ok()).toBeTruthy();
   expect((await page.request.delete(path)).ok()).toBeTruthy();
 });
+
+test('abre os 26 módulos a partir da navegação', async ({ page }) => {
+  const { modules } = await import('../../lib/studio');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Nome do projeto' }).fill('Projeto de navegação');
+  await page.getByRole('dialog').getByRole('button', { name: 'Criar projeto' }).click();
+  await expect(page.getByRole('heading', { name: 'Projeto de navegação' })).toBeVisible();
+  for (const { name } of modules) {
+    await page.getByRole('button', { name, exact: true }).and(page.locator('.nav-item')).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByText('Selecione ou crie um projeto')).toHaveCount(0);
+  }
+  const { projects } = await page.request.get('/api/projects').then(response => response.json());
+  expect((await page.request.delete(`/api/projects/${projects[0].id}`)).ok()).toBeTruthy();
+});

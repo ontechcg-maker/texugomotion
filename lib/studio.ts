@@ -105,3 +105,16 @@ export const modeDirections: Record<(typeof modes)[number], string> = {
   'Social Ads Factory': 'Proponha variações verticais de abertura, benefício verificável e chamada para ação.',
   'Scene Repair': 'Isole o defeito, identifique o que preservar e proponha um prompt para regenerar somente o take afetado.',
 };
+
+export function parseStoryboard(proposal: string) {
+  const lines = proposal.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length || lines.length > 12) throw new Error('Informe de 1 a 12 takes, um por linha.');
+  return lines.map((line, index) => {
+    const [title, seconds, notes, ...extra] = line.split('|').map(part => part.trim());
+    const duration = Number(seconds?.replace(',', '.'));
+    if (!title || !notes || title.length > 200 || notes.length > 6000 || !Number.isFinite(duration) || duration < .1 || duration > 300 || extra.length) {
+      throw new Error(`Confira a linha ${index + 1}. Use Título | segundos | descrição.`);
+    }
+    return { title, duration, notes };
+  });
+}

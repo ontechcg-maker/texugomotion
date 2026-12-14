@@ -46,7 +46,7 @@ export async function receiveMedia(body: ReadableStream<Uint8Array>, id: string,
         else callback(null, chunk);
       },
     });
-    await pipeline(Readable.from(body), bound, createWriteStream(path, { flags: 'wx', mode: 0o600 }));
+    await pipeline(Readable.fromWeb(body as import('node:stream/web').ReadableStream<Uint8Array>), bound, createWriteStream(path, { flags: 'wx', mode: 0o600 }));
     if (!bytes) throw new HttpError(400, 'O arquivo está vazio.');
     const result = await execute('ffprobe', ['-v', 'error', '-max_alloc', '268435456', '-protocol_whitelist', 'file', '-probesize', '5000000', '-analyzeduration', '3000000', '-f', safeFormat(mime), '-show_entries', 'stream=codec_type,width,height', '-of', 'json', path], { timeout: 8000, maxBuffer: 32 * 1024 }).catch(() => { throw new HttpError(415, 'A mídia não corresponde a um formato aceito.'); });
     const media = JSON.parse(result.stdout) as { streams?: { codec_type: string; width?: number; height?: number }[] };

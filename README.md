@@ -103,7 +103,7 @@ O teste ponta a ponta cria um projeto, verifica o isolamento de sessão, recarre
 
 ## Publicar no Coolify
 
-1. Crie um recurso **Docker Compose** a partir do repositório `ontechcg-maker/texugomotion` e selecione a branch `develop`. Informe `compose.yaml` como arquivo de composição na raiz.
+1. Crie um recurso **Docker Compose** a partir do repositório `ontechcg-maker/texugomotion` e selecione a branch `develop`. Use `/docker-compose.yaml` como arquivo de composição na raiz. O caminho `compose.yaml` continua disponível como alias para instalações existentes.
 2. Em variáveis de ambiente do recurso, defina `POSTGRES_PASSWORD`, `SESSION_SECRET` e `ADMIN_TOKEN`. Use três valores gerados separadamente. Use uma senha hexadecimal para PostgreSQL, pois o Compose compõe a URL de conexão com ela.
 3. Configure o domínio HTTPS no serviço **app**, na porta interna **3000**. Defina `APP_ORIGIN` como a origem pública completa, por exemplo `https://estudio.seudominio.com`, e `COOKIE_SECURE=true`. Mantenha os serviços **db** e **worker** na rede interna.
 4. Adicione somente as credenciais dos provedores que serão utilizados. O arquivo `.env.example` lista essas variáveis e os limites configuráveis. Defina no proxy um limite de upload compatível com 50 MiB e um tempo de resposta compatível com chamadas de mídia de até 90 segundos.

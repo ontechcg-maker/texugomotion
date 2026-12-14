@@ -46,7 +46,7 @@ export function Dashboard({ projects, add, navigate, open }: { projects: Project
     <div className="dash-columns">
       <section>
         <div className="section-heading"><h2>Projetos recentes</h2><button className="text-link" onClick={() => navigate('projects')}>Ver todos <ArrowRight size={15} /></button></div>
-        <div className="panel recent">{projects.length ? <ProjectRows projects={projects.slice(0, 4)} open={open} /> : <Empty title="Nenhum projeto ainda" action={<button className="btn outline" onClick={add}><Plus size={16} /> Criar primeiro projeto</button>}>Crie seu primeiro projeto e comece a produzir.</Empty>}</div>
+        <div className="panel recent">{projects.length ? <ProjectRows projects={projects.slice(0, 4)} open={open} /> : <Empty title="Nenhum projeto ainda" action={<button className="btn secondary" onClick={add}><Plus size={16} /> Criar primeiro projeto</button>}>Crie seu primeiro projeto e comece a produzir.</Empty>}</div>
       </section>
       <section>
         <div className="section-heading"><h2>Acesso rápido</h2></div>

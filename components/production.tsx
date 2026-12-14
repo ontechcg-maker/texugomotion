@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowRight, ArrowUp, Check, ClipboardCheck, Clapperboard, Copy, Film, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { useEffect } from 'react';
+import type { GenerationProvider } from '@/lib/generation';
 import { type Project, type Scene } from '@/lib/schemas';
 import { cameras, dimensions, modes, platforms, quality, ratios, resolutions, stages } from '@/lib/studio';
 import { assetUrl, Empty, Field, Media, Modal, TextField, request, send, type Detail } from './shared';
@@ -43,11 +45,11 @@ export function ProjectSettings({ detail, run, refresh, navigate, onDelete }: Ro
         </div>
         <div className="output">{output.width} × {output.height} · {settings.fps} FPS · {settings.duration}s</div>
         <p className="panel-note">A entrega final usa estes parâmetros. Cada gerador tem seus próprios limites de duração, proporção e resolução por take.</p>
-        <div className="form-actions"><button type="button" className="btn outline" onClick={() => navigate('storyboard')}>Abrir storyboard <ArrowRight size={16} /></button><button className="btn gold" disabled={saving}><Save size={16} /> Salvar projeto</button></div>
+        <div className="form-actions"><button type="button" className="btn secondary" onClick={() => navigate('storyboard')}>Abrir storyboard <ArrowRight size={16} /></button><button className="btn gold" disabled={saving}><Save size={16} /> Salvar projeto</button></div>
       </section>
     </form>
     <div className="form-actions start"><button className="btn danger" onClick={() => setRemove(true)}><Trash2 size={16} /> Excluir projeto</button></div>
-    {remove && <Modal title="Excluir projeto" close={() => setRemove(false)}><div className="form-stack"><p>Isso remove o projeto, seus takes, mídias e exportações do workspace.</p><div className="form-actions"><button className="btn outline" onClick={() => setRemove(false)}>Cancelar</button><button className="btn danger" onClick={() => void run(async () => { await send(base, 'DELETE'); await onDelete(); setRemove(false); }, 'Projeto excluído.')}>Excluir definitivamente</button></div></div></Modal>}
+    {remove && <Modal title="Excluir projeto" close={() => setRemove(false)}><div className="form-stack"><p>Isso remove o projeto, seus takes, mídias e exportações do workspace.</p><div className="form-actions"><button className="btn secondary" onClick={() => setRemove(false)}>Cancelar</button><button className="btn danger" onClick={() => void run(async () => { await send(base, 'DELETE'); await onDelete(); setRemove(false); }, 'Projeto excluído.')}>Excluir definitivamente</button></div></div></Modal>}
   </>;
 }
 
@@ -85,7 +87,7 @@ function Scenes({ detail, id, busy, run, refresh, navigate }: ProductionProps) {
       <section className="panel preview-panel"><div className="panel-title"><h2>Monitor do take</h2><span className="mono">{time(scene?.inPoint ?? 0)}</span></div>
         <div className="timeline-monitor">{media && scene ? (media.mime.startsWith('video/') ? <video key={`${scene.id}:${scene.inPoint}:${scene.duration}:${media.id}`} src={assetUrl(detail.project.id, media.id)} controls playsInline preload="metadata" onLoadedMetadata={event => { event.currentTarget.currentTime = scene.inPoint; }} /> : <Media asset={media} project={detail.project.id} />) : <div><Film size={38} /><span>Associe uma mídia a um take para visualizar.</span></div>}</div>
       </section>
-      <section className="panel roomy form-stack"><div className="panel-title"><h2>Propriedades do take</h2></div>{scene ? <><strong>{scene.title}</strong><p className="muted">{scene.notes || 'Sem descrição.'}</p><div className="output">Entrada {scene.inPoint}s · Duração {scene.duration}s</div><div className="form-actions start"><button className="btn outline" onClick={() => begin(scene)}>Editar take</button></div></> : <p className="muted">Adicione um take na timeline.</p>}<button className="text-link" onClick={() => navigate('assets')}>Abrir Asset Manager <ArrowRight size={15} /></button></section>
+      <section className="panel roomy form-stack"><div className="panel-title"><h2>Propriedades do take</h2></div>{scene ? <><strong>{scene.title}</strong><p className="muted">{scene.notes || 'Sem descrição.'}</p><div className="output">Entrada {scene.inPoint}s · Duração {scene.duration}s</div><div className="form-actions start"><button className="btn secondary" onClick={() => begin(scene)}>Editar take</button></div></> : <p className="muted">Adicione um take na timeline.</p>}<button className="text-link" onClick={() => navigate('assets')}>Abrir Asset Manager <ArrowRight size={15} /></button></section>
     </div>}
     <section className="panel roomy timeline-panel">
       <div className="panel-title"><h2>{id === 'timeline' ? 'Montagem de vídeo' : 'Sequência de takes'}</h2><button className="btn gold compact" onClick={() => begin('new')}><Plus size={16} /> Adicionar take</button></div>
@@ -95,7 +97,7 @@ function Scenes({ detail, id, busy, run, refresh, navigate }: ProductionProps) {
           <button className="scene-select grow" onClick={() => id === 'timeline' ? setSelection(item.id) : begin(item)}><span className="mono">{String(index + 1).padStart(2, '0')}</span><div><strong>{item.title}</strong><small>{item.camera || 'Câmera a definir'} · {item.duration}s · {assets.find(candidate => candidate.id === item.assetId)?.name || 'Sem mídia'}</small></div></button>
           <button className="icon-button" aria-label="Mover para cima" disabled={!index || busy} onClick={() => move(item, -1)}><ArrowUp size={16} /></button>
           <button className="icon-button" aria-label="Mover para baixo" disabled={index === detail.scenes.length - 1 || busy} onClick={() => move(item, 1)}><ArrowDown size={16} /></button>
-          <button className="btn compact outline" onClick={() => begin(item)}>Editar</button>
+          <button className="btn compact secondary" onClick={() => begin(item)}>Editar</button>
           <button className="icon-button" aria-label="Excluir take" onClick={() => setRemoving(item)}><Trash2 size={16} /></button>
         </div>)}</div>
         <p className="panel-note">Takes somam {Number(total.toFixed(2))}s · Entrega final {detail.project.settings.duration}s</p>
@@ -113,12 +115,13 @@ function Scenes({ detail, id, busy, run, refresh, navigate }: ProductionProps) {
         <div className="form-actions"><button className="btn gold" disabled={busy}><Save size={16} /> Salvar take</button></div>
       </form>
     </Modal>}
-    {removing && <Modal title="Excluir take" close={() => setRemoving(undefined)}><div className="form-stack"><p>Remover “{removing.title}” da sequência?</p><div className="form-actions"><button className="btn outline" onClick={() => setRemoving(undefined)}>Cancelar</button><button className="btn danger" disabled={busy} onClick={() => void run(async () => { await send(`${base}/${removing.id}`, 'DELETE'); await refresh(); setRemoving(undefined); }, 'Take excluído.')}>Excluir take</button></div></div></Modal>}
+    {removing && <Modal title="Excluir take" close={() => setRemoving(undefined)}><div className="form-stack"><p>Remover “{removing.title}” da sequência?</p><div className="form-actions"><button className="btn secondary" onClick={() => setRemoving(undefined)}>Cancelar</button><button className="btn danger" disabled={busy} onClick={() => void run(async () => { await send(`${base}/${removing.id}`, 'DELETE'); await refresh(); setRemoving(undefined); }, 'Take excluído.')}>Excluir take</button></div></div></Modal>}
   </>;
 }
 
 function Assets({ detail, busy, run, refresh }: ProductionProps) {
   const [file, setFile] = useState<File>();
+  const [removing, setRemoving] = useState<Detail['assets'][number]>();
   const [selection, setSelection] = useState('');
   const asset = detail.assets.find(item => item.id === selection) ?? detail.assets[0];
   const project = detail.project.id;
@@ -136,30 +139,49 @@ function Assets({ detail, busy, run, refresh }: ProductionProps) {
           await refresh(); setFile(undefined); form.reset(); setSelection(result.asset.id);
         }, 'Mídia importada.');
       }}><input aria-label="Selecionar arquivo" type="file" accept=".mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.mp3,.wav,.ogg,.m4a" onChange={event => setFile(event.target.files?.[0])} /><div className="form-actions start"><button className="btn gold" disabled={!file || busy}><Upload size={16} /> Importar arquivo</button></div></form>
-      <div className="asset-list">{detail.assets.map(item => <div className={asset?.id === item.id ? 'selected' : ''} key={item.id}><button onClick={() => setSelection(item.id)}><strong>{item.name}</strong><small>{fixed(item.size)} · {item.mime}</small></button><a className="icon-button" href={`${assetUrl(project, item.id)}?download`} aria-label={`Baixar ${item.name}`}><ArrowDownToLine size={16} /></a></div>)}</div>
+      <div className="asset-list">{detail.assets.map(item => <div className={asset?.id === item.id ? 'selected' : ''} key={item.id}><button onClick={() => setSelection(item.id)}><strong>{item.name}</strong><small>{fixed(item.size)} · {item.mime}</small></button><a className="icon-button" href={`${assetUrl(project, item.id)}?download`} aria-label={`Baixar ${item.name}`}><ArrowDownToLine size={16} /></a><button className="icon-button" onClick={() => setRemoving(item)} aria-label={`Excluir ${item.name}`}><Trash2 size={16} /></button></div>)}</div>
     </section>
+    {removing && <Modal title="Excluir mídia" close={() => setRemoving(undefined)}><div className="form-stack"><p>Remover “{removing.name}” do projeto?</p><div className="form-actions"><button className="btn secondary" onClick={() => setRemoving(undefined)}>Cancelar</button><button className="btn danger" disabled={busy} onClick={() => void run(async () => {
+      await send(assetUrl(project, removing.id), 'DELETE'); await refresh(); setRemoving(undefined);
+    }, 'Mídia excluída.')}>Excluir mídia</button></div></div></Modal>}
   </div>;
 }
+
+const generators: Record<string, GenerationProvider> = { Runway: 'runway', 'Google Flow / Veo': 'veo', FLUX: 'flux' };
+const generatorLabels: Record<GenerationProvider, string> = { runway: 'Runway', veo: 'Veo', flux: 'FLUX' };
 
 function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: ProductionProps) {
   const [platform, setPlatform] = useState(detail.records.prompts?.platform || platforms[0]);
   const [sceneId, setSceneId] = useState('');
   const [instruction, setInstruction] = useState(detail.records.prompts?.instruction || '');
   const [prompt, setPrompt] = useState(detail.records.prompts?.prompt || '');
+  const recordKey = sceneId ? `prompts:${sceneId}` : 'prompts';
+  function chooseTake(id: string) {
+    setSceneId(id);
+    const record = detail.records[id ? `prompts:${id}` : 'prompts'];
+    setPrompt(record?.prompt ?? '');
+    setInstruction(record?.instruction ?? '');
+    if (record?.platform) setPlatform(record.platform);
+  }
   const base = `/api/projects/${detail.project.id}`;
+  const provider = generators[platform];
+  const [configured, setConfigured] = useState<Partial<Record<GenerationProvider, boolean>>>({});
+  const [generatorRatio, setGeneratorRatio] = useState<'16:9' | '9:16'>(detail.project.settings.ratio === '9:16' ? '9:16' : '16:9');
+  const [imageId, setImageId] = useState('');
+  useEffect(() => { void request<{ configured: typeof configured }>(`${base}/generation`).then(response => setConfigured(response.configured)).catch(() => {}); }, [base]);
   return <div className="room-layout">
     <section className="panel roomy form-stack"><div className="panel-title"><h2>Adaptar prompt</h2></div>
       <Field label="Plataforma"><select value={platform} onChange={event => setPlatform(event.target.value)}>{platforms.map(item => <option key={item}>{item}</option>)}</select></Field>
-      <Field label="Take"><select value={sceneId} onChange={event => setSceneId(event.target.value)}><option value="">Direção geral</option>{detail.scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select></Field>
+      <Field label="Take"><select value={sceneId} onChange={event => chooseTake(event.target.value)}><option value="">Direção geral</option>{detail.scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select></Field>
       <Field label="Instrução adicional"><textarea rows={4} value={instruction} maxLength={4000} onChange={event => setInstruction(event.target.value)} /></Field>
       <div className="form-actions start"><button className="btn gold" disabled={busy} onClick={() => void run(async () => { const result = await send<{ prompt: string }>(`${base}/prompts`, 'POST', { platform, sceneId: sceneId || undefined, instruction: instruction.trim() || undefined }); setPrompt(result.prompt); })}><Sparkles size={16} /> Adaptar prompt</button></div>
       <p className="panel-note">Use o prompt na plataforma de geração e importe o resultado. A locução ElevenLabs também pode ser gerada no Sound Design Studio quando o servidor estiver configurado.</p>
       <button className="text-link" onClick={() => navigate('assets')}>Importar resultado <ArrowRight size={15} /></button>
     </section>
     <section className="panel roomy form-stack"><div className="panel-title"><h2>Prompt de produção</h2></div>
-      <textarea aria-label="Prompt de produção" rows={13} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Adapte um prompt ou escreva o seu." />
-      <div className="form-actions start"><button className="btn outline" disabled={!prompt} onClick={() => void run(() => navigator.clipboard.writeText(prompt), 'Prompt copiado.')}><Copy size={16} /> Copiar</button>
-        <button className="btn outline" disabled={!prompt || busy} onClick={() => {
+      <textarea aria-label="Prompt de produção" rows={13} maxLength={6000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Adapte um prompt ou escreva o seu." />
+      <div className="form-actions start"><button className="btn secondary" disabled={!prompt} onClick={() => void run(() => navigator.clipboard.writeText(prompt), 'Prompt copiado.')}><Copy size={16} /> Copiar</button>
+        <button className="btn secondary" disabled={!prompt || busy} onClick={() => {
           if (!token) { authorize(); return; }
           void run(async () => {
             const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity: 'prompts', instruction: `Refine este prompt preservando os fatos e a intenção.\n${prompt.slice(0, 5800)}` }, token);
@@ -167,10 +189,31 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
           });
         }}>Refinar com IA</button>
         <button className="btn gold" disabled={!prompt || busy} onClick={() => void run(async () => {
-          await send(`${base}/records`, 'PUT', { module: 'prompts', values: { platform, instruction, prompt } }); await refresh();
+          await send(`${base}/records`, 'PUT', { module: recordKey, values: { platform, instruction, prompt } }); await refresh();
         }, 'Prompt salvo.')}><Save size={16} /> Salvar</button>
       </div>
     </section>
+    {provider && <section className="panel roomy form-stack">
+      <div className="panel-title"><h2>Gerar com {generatorLabels[provider]}</h2><Sparkles size={18} /></div>
+      <p className="panel-note">{provider === 'runway' ? 'Gen-4 Turbo · 5 segundos por take · até 1.000 caracteres · imagem inicial obrigatória.' : provider === 'veo' ? 'Veo pela API Gemini · duração determinada pelo modelo do servidor · imagem inicial opcional.' : 'FLUX 1.1 Pro · imagem JPEG estática em 1024 × 576 ou 576 × 1024.'} {configured[provider] ? '' : 'Configure a credencial do gerador no servidor para habilitar.'}</p>
+      <Field label="Proporção da geração"><select value={generatorRatio} onChange={event => setGeneratorRatio(event.target.value as typeof generatorRatio)}><option>16:9</option><option>9:16</option></select></Field>
+      {provider !== 'flux' && <Field label="Imagem inicial"><select value={imageId} onChange={event => setImageId(event.target.value)}><option value="">Selecione PNG ou JPEG</option>{detail.assets.filter(asset => ['image/png', 'image/jpeg'].includes(asset.mime) && asset.size <= 4 * 1024 * 1024).map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>}
+      <div className="form-actions start"><button className="btn gold" disabled={busy || !prompt.trim() || !configured[provider] || (provider === 'runway' && (!imageId || prompt.length > 1000))} onClick={() => {
+        if (!token) { authorize(); return; }
+        void run(async () => {
+          await send(`${base}/generation`, 'POST', { provider, prompt, ratio: generatorRatio, imageId: provider !== 'flux' && imageId ? imageId : undefined }, token);
+          await refresh();
+        }, 'Geração enviada.');
+      }}><Sparkles size={16} /> Iniciar geração</button></div>
+    </section>}
+    {detail.generations.length > 0 && <section className="panel roomy form-stack"><div className="panel-title"><h2>Gerações deste projeto</h2></div>
+      <div className="asset-list">{detail.generations.map(job => <div key={job.id}><div><strong>{generatorLabels[job.provider]}</strong><small>{job.error || (job.status === 'done' ? (job.assetId ? 'Importado no Asset Manager' : 'Mídia removida') : 'Aguardando o gerador')}</small></div>
+        {job.status === 'pending' && <button className="btn secondary compact" disabled={busy} onClick={() => {
+          if (!token) { authorize(); return; }
+          void run(async () => { await send(`${base}/generation/${job.id}`, 'POST', undefined, token); await refresh(); }, 'Estado da geração atualizado.');
+        }}>Consultar e importar</button>}
+      </div>)}</div>
+    </section>}
   </div>;
 }
 
@@ -205,10 +248,10 @@ function Exports({ detail, busy, token, authorize, run, refresh, navigate }: Pro
       <div className="form-actions start"><button className="btn gold" disabled={busy || active} onClick={() => {
         if (!token) { authorize(); return; }
         void run(async () => { await send(base, 'POST', undefined, token); await refresh(); }, 'Exportação adicionada à fila.');
-      }}><Clapperboard size={17} /> Renderizar MP4</button><button className="btn outline" onClick={() => navigate('project')}>Editar parâmetros</button></div>
+      }}><Clapperboard size={17} /> Renderizar MP4</button><button className="btn secondary" onClick={() => navigate('project')}>Editar parâmetros</button></div>
     </section>
     <section className="panel roomy form-stack"><div className="panel-title"><h2>Histórico de exportações</h2></div>
-      {detail.renders.length ? <div className="asset-list">{detail.renders.map(render => <div key={render.id}><div><strong>{statuses[render.status]}</strong><small>{render.error || new Date(render.createdAt).toLocaleString('pt-BR')}</small></div>{render.status === 'done' && <a className="btn outline compact" href={`${base}/${render.id}`}><ArrowDownToLine size={16} /> Baixar MP4</a>}</div>)}</div> : <Empty icon="exports" title="Nenhuma exportação">As renderizações deste projeto aparecem aqui.</Empty>}
+      {detail.renders.length ? <div className="asset-list">{detail.renders.map(render => <div key={render.id}><div><strong>{statuses[render.status]}</strong><small>{render.error || new Date(render.createdAt).toLocaleString('pt-BR')}</small></div>{render.status === 'done' && <a className="btn secondary compact" href={`${base}/${render.id}`}><ArrowDownToLine size={16} /> Baixar MP4</a>}</div>)}</div> : <Empty icon="exports" title="Nenhuma exportação">As renderizações deste projeto aparecem aqui.</Empty>}
     </section>
   </div>;
 }

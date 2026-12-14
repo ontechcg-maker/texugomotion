@@ -8,6 +8,7 @@ import {
   X, CircleAlert, CheckCircle2,
 } from 'lucide-react';
 import type { Asset, Project, Render, Scene } from '@/lib/schemas';
+import type { Generation } from '@/lib/generation';
 import { modules } from '@/lib/studio';
 
 const icons = { Aperture, AudioLines, Camera, ClipboardCheck, Download, Film, FolderClosed, FolderOpen, Image, Layers, LayoutGrid, Lightbulb, PackageCheck, Palette, PanelsTopLeft, ScanLine, Settings2, Shapes, Sparkles, Terminal, TextCursorInput, Type, UserRoundCheck, Video, WandSparkles, Waves };
@@ -17,7 +18,7 @@ export function ModuleIcon({ id, size = 18 }: { id: string; size?: number }) {
   return <Icon size={size} aria-hidden />;
 }
 
-export type Detail = { project: Project; scenes: Scene[]; assets: Asset[]; records: Record<string, Record<string, string>>; renders: Render[] };
+export type Detail = { project: Project; scenes: Scene[]; assets: Asset[]; records: Record<string, Record<string, string>>; renders: Render[]; generations: Generation[] };
 export type Notify = (text: string, error?: boolean) => void;
 export type Run = <T>(operation: () => Promise<T>, success?: string) => Promise<T | undefined>;
 

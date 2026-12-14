@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDownToLine, ArrowRight, ChevronDown, ChevronRight, Command, Menu, Plus, Search, Shield, X } from 'lucide-react';
 import { defaultSettings, type Project } from '@/lib/schemas';
-import { modes, moduleGroups, modules } from '@/lib/studio';
+import { modeDirections, modes, moduleGroups, modules } from '@/lib/studio';
 import { Dashboard, Projects } from './dashboard';
 import { Empty, Field, Modal, ModuleIcon, Notice, TextField, request, send, type Detail, type Run } from './shared';
 import { MotionLibrary, ProviderManager, StudioRoom } from './rooms';
@@ -36,6 +36,7 @@ export function Workspace() {
   const [ready, setReady] = useState<boolean>();
   const [modal, setModal] = useState<'new' | 'search' | 'admin' | 'install'>();
   const [search, setSearch] = useState('');
+  const [newMode, setNewMode] = useState<(typeof modes)[number]>(modes[0]);
   const [token, setToken] = useState('');
   const [toast, setToast] = useState<Toast>();
   const [busy, setBusy] = useState(false);
@@ -108,6 +109,7 @@ export function Workspace() {
     };
   }, [loadProjects, notify, select]);
 
+  useEffect(() => { if (page === 'exports' && selected) void refresh(selected).catch(error => notify(error.message, true)); }, [page, selected, refresh, notify]);
   const jobsActive = detail?.renders.some(render => render.status === 'queued' || render.status === 'processing');
   useEffect(() => {
     if (!jobsActive || page !== 'exports') return;
@@ -127,7 +129,8 @@ export function Workspace() {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     await run(async () => {
-      const result = await send<{ project: Project }>('/api/projects', 'POST', { ...values, settings: defaultSettings });
+      const settings = newMode === 'Social Ads Factory' ? { ...defaultSettings, ratio: '9:16' } : newMode === 'Quick Commercial' ? { ...defaultSettings, duration: 10 } : defaultSettings;
+      const result = await send<{ project: Project }>('/api/projects', 'POST', { ...values, settings });
       await loadProjects();
       select(result.project.id);
       navigate('project');
@@ -171,7 +174,7 @@ export function Workspace() {
           {page === 'projects' && <Projects projects={projects} open={goToProject} add={() => setModal('new')} />}
           {page === 'providers' && <ProviderManager {...operations} />}
           {page === 'motion' && <MotionLibrary key={selected} {...operations} />}
-          {requiresProject && !detail && <section className="panel"><Empty title={selected ? 'Carregando projeto…' : 'Selecione ou crie um projeto'} icon={page} action={selected ? <button className="btn outline" onClick={() => void run(() => refresh())}>Atualizar</button> : <button className="btn gold" onClick={() => setModal('new')}><Plus size={16} /> Novo projeto</button>}>{selected ? 'Buscando dados do workspace.' : 'Os dados deste módulo são salvos no projeto ativo.'}</Empty></section>}
+          {requiresProject && !detail && <section className="panel"><Empty title={selected ? 'Carregando projeto…' : 'Selecione ou crie um projeto'} icon={page} action={selected ? <button className="btn secondary" onClick={() => void run(() => refresh())}>Atualizar</button> : <button className="btn gold" onClick={() => setModal('new')}><Plus size={16} /> Novo projeto</button>}>{selected ? 'Buscando dados do workspace.' : 'Os dados deste módulo são salvos no projeto ativo.'}</Empty></section>}
           {detail && page === 'project' && <ProjectSettings key={selected} {...operations} detail={detail} onDelete={async () => { const list = await loadProjects(); select(list[0]?.id ?? ''); navigate('projects'); }} />}
           {detail && !['project', 'dashboard', 'projects', 'providers', 'motion'].includes(page) && <StudioRoom key={`${selected}:${page}`} id={page} detail={detail} run={run} refresh={operations.refresh} token={token} authorize={operations.authorize} navigate={navigate} busy={busy} />}
           {detail && ['storyboard', 'timeline', 'assets', 'prompts', 'qc', 'exports'].includes(page) && <ProductionRoom key={`${selected}:${page}`} id={page} {...operations} detail={detail} busy={busy} />}
@@ -182,15 +185,16 @@ export function Workspace() {
     {toast && <div className="toast"><Notice error={toast.error}>{toast.text}<button className="icon-button" onClick={() => setToast(undefined)} aria-label="Dispensar alerta"><X size={15} /></button></Notice></div>}
     {modal === 'new' && <Modal title="Novo projeto" close={() => setModal(undefined)}><form className="form-stack" onSubmit={create}>
       <TextField label="Nome do projeto" name="name" placeholder="Ex. Campanha de lançamento" required maxLength={200} autoFocus />
-      <Field label="Modo de operação"><select name="mode">{modes.map(mode => <option key={mode}>{mode}</option>)}</select></Field>
+      <Field label="Modo de operação"><select name="mode" value={newMode} onChange={event => setNewMode(event.target.value as (typeof modes)[number])}>{modes.map(mode => <option key={mode}>{mode}</option>)}</select></Field>
+      <p className="panel-note">{modeDirections[newMode]}</p>
       <Field label="Briefing"><textarea name="description" maxLength={6000} placeholder="Descreva o objetivo, o público e as referências conhecidas." rows={4} /></Field>
-      <div className="form-actions"><button type="button" className="btn outline" onClick={() => setModal(undefined)}>Cancelar</button><button className="btn gold" disabled={busy}><Plus size={17} /> Criar projeto</button></div>
+      <div className="form-actions"><button type="button" className="btn secondary" onClick={() => setModal(undefined)}>Cancelar</button><button className="btn gold" disabled={busy}><Plus size={17} /> Criar projeto</button></div>
     </form></Modal>}
     {modal === 'search' && <Modal title="Buscar no estúdio" close={() => setModal(undefined)}><form onSubmit={event => { event.preventDefault(); const first = modules.find(item => item.name.toLowerCase().includes(search.toLowerCase())); if (first) navigate(first.id); }}><input aria-label="Buscar módulo" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Digite o nome de um módulo" /></form><div className="search-results">{modules.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item => <button key={item.id} onClick={() => navigate(item.id)}><ModuleIcon id={item.id} /><span>{item.name}</span><ArrowRight size={15} /></button>)}</div></Modal>}
     {modal === 'admin' && <Modal title="Acesso administrativo" close={() => setModal(undefined)}><form className="form-stack" onSubmit={event => { event.preventDefault(); setToken(String(new FormData(event.currentTarget).get('token') ?? '').trim()); setModal(undefined); }}>
       <p className="muted">Use o token definido no servidor para testar provedores, chamar IA e iniciar renderizações. O token fica em memória nesta aba.</p>
       <TextField label="Token administrativo" name="token" type="password" autoFocus autoComplete="off" defaultValue={token} required />
-      <div className="form-actions">{token && <button type="button" className="btn outline" onClick={() => { setToken(''); setModal(undefined); }}>Remover token</button>}<button className="btn gold"><Shield size={17} /> Usar token</button></div>
+      <div className="form-actions">{token && <button type="button" className="btn secondary" onClick={() => { setToken(''); setModal(undefined); }}>Remover token</button>}<button className="btn gold"><Shield size={17} /> Usar token</button></div>
     </form></Modal>}
     {modal === 'install' && <Modal title="Instalar o estúdio" close={() => setModal(undefined)}><div className="form-stack muted"><p><strong>iPhone</strong> · No Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p><p><strong>Android e computador</strong> · Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.</p></div></Modal>}
   </div>;

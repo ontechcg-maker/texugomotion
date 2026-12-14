@@ -17,6 +17,18 @@ export function visualFilter(settings: Project['settings'], seconds: number, gra
   ].filter(Boolean).join(',');
 }
 
+function textFilter(title: Record<string, string>, textFile: string) {
+  const font = ['Georgia', 'Times New Roman'].includes(title.font) ? 'DejaVuSerif'
+    : ['Courier New', 'monospace'].includes(title.font) ? 'DejaVuSansMono' : 'DejaVuSans';
+  const fontFile = `/usr/share/fonts/truetype/dejavu/${font}.ttf`;
+  const escaped = textFile.replace(/[\\':,\[\];]/g, char => '\\' + char);
+  const size = Math.max(12, Math.min(192, Number(title.size) || 54));
+  const color = /^#[0-9a-f]{6}$/i.test(title.color ?? '') ? title.color.slice(1) : 'D4AF37';
+  const x = title.animation === 'Deslize' ? "'(w-text_w)/2-60*max(0,1-t*3)'" : '(w-text_w)/2';
+  const alpha = title.animation === 'Fade' ? ":alpha='min(1,t*3)'" : title.animation === 'Pulso' ? ":alpha='0.75+0.25*cos(t*6)'" : '';
+  return `drawtext=fontfile=${fontFile}:textfile='${escaped}':expansion=none:fontsize=${size}:fontcolor=0x${color}:x=${x}:y=h-text_h-max(16\\,h/16):shadowcolor=black@0.8:shadowx=2:shadowy=2${alpha}`;
+}
+
 export async function renderMovie(id: string, snapshot: RenderSnapshot) {
   const { settings, scenes, assets, records } = snapshot;
   const output = resolve(mediaRoot(), 'renders');
@@ -26,6 +38,12 @@ export async function renderMovie(id: string, snapshot: RenderSnapshot) {
   const byId = new Map(assets.map(asset => [asset.id, asset]));
   const videoCodec = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-threads', '3'];
   try {
+    const title = records.text;
+    let overlay = '';
+    if (title?.overlay === 'true' && title.text?.trim()) {
+      await writeFile(working('title.txt'), title.text.slice(0, 200), 'utf8');
+      overlay = textFilter(title, working('title.txt'));
+    }
     const clips: string[] = [];
     let remaining = settings.duration;
     for (const scene of scenes) {
@@ -37,7 +55,7 @@ export async function renderMovie(id: string, snapshot: RenderSnapshot) {
       const image = asset.mime.startsWith('image/');
       const input = mediaInput(asset.mime, assetPath(asset.id));
       const start = image ? [] : ['-ss', String(scene.inPoint)];
-      await ffmpeg([...start, ...input, '-map', '0:v:0', '-an', '-vf', visualFilter(settings, duration, records.color?.grade, records.transition?.transition), '-t', String(duration), ...videoCodec, working(file)]);
+      await ffmpeg([...start, ...input, '-map', '0:v:0', '-an', '-vf', [visualFilter(settings, duration, records.color?.grade, records.transition?.transition), overlay].filter(Boolean).join(','), '-t', String(duration), ...videoCodec, working(file)]);
       clips.push(file);
       remaining -= duration;
     }

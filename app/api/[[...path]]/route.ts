@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { db, transaction } from '@/lib/db';
+import { checkGeneration, downloadGeneration, generationConfig, generationProvider, submitGeneration, type GenerationProvider } from '@/lib/generation';
 import { admin, budget, HttpError, json, route } from '@/lib/http';
 import { assetPath, maxUpload, mediaTypes, receiveMedia, renderPath, streamFile } from '@/lib/media';
 import { activityInput, complete, modelFor, modelInput, openRouterCatalog, providerSummary } from '@/lib/providers';
@@ -80,6 +81,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
   }
   if (action === 'records' && req.method === 'PUT') {
     const { module, values } = moduleInput.parse(await json(req));
+    if (module.startsWith('prompts:') && !(await db().query('SELECT 1 FROM scenes WHERE id=$1 AND project_id=$2', [module.slice(8), id])).rowCount) throw new HttpError(404, 'Take não encontrado.');
     await db().query('INSERT INTO studio_records VALUES ($1,$2,$3) ON CONFLICT(project_id,module) DO UPDATE SET values=$3', [id, module, values]);
     await db().query('UPDATE projects SET updated_at=now() WHERE id=$1', [id]);
     return { saved: true };
@@ -87,7 +89,10 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
   if (action === 'scenes') {
     const sceneId = item ? uuid.parse(item) : randomUUID();
     if (req.method === 'DELETE' && item) {
-      await db().query('DELETE FROM scenes WHERE id=$1 AND project_id=$2', [sceneId, id]);
+      await transaction(async client => {
+        await client.query('DELETE FROM scenes WHERE id=$1 AND project_id=$2', [sceneId, id]);
+        await client.query('DELETE FROM studio_records WHERE project_id=$1 AND module=$2', [id, `prompts:${sceneId}`]);
+      });
       return { deleted: true };
     }
     if (req.method === 'PATCH' && item) {
@@ -139,6 +144,20 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     await budget('uploads', daily('DAILY_UPLOAD_LIMIT', 150));
     return { asset: await allocateAsset(id, name, mime, req.body) };
   }
+  if (action === 'assets' && item && req.method === 'DELETE') {
+    const assetId = uuid.parse(item);
+    await transaction(async client => {
+      await client.query('SELECT id FROM projects WHERE id=$1 FOR UPDATE', [id]);
+      const used = await client.query(`SELECT 1 FROM scenes WHERE project_id=$1 AND asset_id=$2
+        UNION ALL SELECT 1 FROM studio_records r CROSS JOIN LATERAL jsonb_each_text(r.values) f
+        WHERE r.project_id=$1 AND f.value=($2::uuid)::text
+        UNION ALL SELECT 1 FROM renders WHERE project_id=$1 AND status IN ('queued','processing') LIMIT 1`, [id, assetId]);
+      if (used.rowCount) throw new HttpError(409, 'Desassocie a mídia do projeto e aguarde exportações ativas antes de excluir.');
+      if (!(await client.query('DELETE FROM assets WHERE id=$1 AND project_id=$2', [assetId, id])).rowCount) throw new HttpError(404, 'Mídia não encontrada.');
+    });
+    await rm(assetPath(assetId), { force: true }).catch(() => console.error('Falha ao remover arquivo de mídia do volume.'));
+    return { deleted: true };
+  }
   if (action === 'assets' && item && req.method === 'GET') {
     const { rows: [asset] } = await db().query<Asset>('SELECT id,mime,name FROM assets WHERE id=$1 AND project_id=$2', [uuid.parse(item), id]);
     if (!asset) throw new HttpError(404, 'Mídia não encontrada.');
@@ -158,12 +177,58 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     if (!response.ok || !response.body) throw new HttpError(502, `ElevenLabs retornou HTTP ${response.status}.`);
     return { asset: await allocateAsset(id, 'Locução ElevenLabs.mp3', 'audio/mpeg', response.body) };
   }
+  if (action === 'generation' && req.method === 'GET' && !item) return { configured: generationConfig() };
+  if (action === 'generation' && req.method === 'POST' && !item) {
+    admin(req);
+    const input = z.object({ provider: generationProvider, prompt: text, ratio: z.enum(['16:9', '9:16']), imageId: uuid.optional() }).parse(await json(req));
+    if (!generationConfig()[input.provider]) throw new HttpError(503, 'O gerador precisa de configuração no servidor.');
+    if (input.provider === 'runway' && input.prompt.length > 1000) throw new HttpError(422, 'O prompt Runway deve ter até 1.000 caracteres.');
+    const { rows: [usage] } = await db().query('SELECT count(*)::int FROM generations WHERE project_id=$1', [id]);
+    if (usage.count >= 40) throw new HttpError(422, 'Limite de 40 gerações por projeto atingido.');
+    let image: Asset | undefined;
+    if (input.imageId) {
+      const { rows } = await db().query<Asset>(`SELECT ${assetColumns} FROM assets WHERE id=$1 AND project_id=$2`, [input.imageId, id]);
+      image = rows[0];
+      if (!image) throw new HttpError(404, 'Imagem inicial não encontrada.');
+    }
+    await budget('generation', daily('DAILY_GENERATION_LIMIT', 8));
+    const remote = await submitGeneration(input.provider, { ratio: input.ratio, prompt: input.prompt, image });
+    const generationId = randomUUID();
+    await db().query('INSERT INTO generations(id,project_id,provider,remote_id) VALUES ($1,$2,$3,$4)', [generationId, id, input.provider, remote]);
+    return { id: generationId };
+  }
+  if (action === 'generation' && req.method === 'POST' && item) {
+    admin(req);
+    const generationId = uuid.parse(item);
+    const { rows: [job] } = await db().query<{ provider: GenerationProvider; remote_id: string; status: string }>('SELECT provider,remote_id,status FROM generations WHERE id=$1 AND project_id=$2', [generationId, id]);
+    if (!job) throw new HttpError(404, 'Geração não encontrada.');
+    if (job.status !== 'pending') return { status: job.status };
+    if (!(await db().query("UPDATE generations SET checked_at=now() WHERE id=$1 AND status='pending' AND (checked_at IS NULL OR checked_at < now() - interval '90 seconds') RETURNING id", [generationId])).rowCount) {
+      throw new HttpError(429, 'Aguarde a consulta em andamento e tente novamente em até 90 segundos.');
+    }
+    try {
+      const result = await checkGeneration(job.provider, job.remote_id);
+      if (result.state === 'done') {
+        const asset = await allocateAsset(id, result.media.name, result.media.mime, await downloadGeneration(result.media));
+        await db().query("UPDATE generations SET status='done',asset_id=$2 WHERE id=$1", [generationId, asset.id]);
+      } else if (result.state === 'failed') {
+        await db().query("UPDATE generations SET status='failed',error='O provedor encerrou a geração sem mídia.' WHERE id=$1", [generationId]);
+      }
+      return { status: result.state };
+    } finally {
+      await db().query("UPDATE generations SET checked_at=now() - interval '80 seconds' WHERE id=$1 AND status='pending'", [generationId]);
+    }
+  }
   if (action === 'prompts' && req.method === 'POST') {
     const input = z.object({ platform: platformInput, sceneId: uuid.optional(), instruction: text.optional() }).parse(await json(req));
     const data = await projectData(id);
     const scene = data.scenes.find(candidate => candidate.id === input.sceneId);
     if (input.sceneId && !scene) throw new HttpError(404, 'Take não encontrado.');
-    return { prompt: adaptPrompt(input.platform, project, scene, data.records, input.instruction ?? '') };
+    const assetNames = new Map(data.assets.map(asset => [asset.id, asset.name]));
+    const records = Object.fromEntries(Object.entries(data.records).map(([key, values]) => [key,
+      Object.fromEntries(Object.entries(values).map(([field, value]) => [field, assetNames.get(value) ?? value])),
+    ]));
+    return { prompt: adaptPrompt(input.platform, project, scene, records, input.instruction ?? '') };
   }
   if (action === 'ai' && req.method === 'POST') {
     admin(req);

@@ -14,11 +14,12 @@ export async function ownedProject(id: string, owner: string) {
 }
 
 export async function projectData(id: string) {
-  const [scenes, records, assets, renders] = await Promise.all([
+  const [scenes, records, assets, renders, generations] = await Promise.all([
     db().query<Scene>(`SELECT ${sceneColumns} FROM scenes WHERE project_id=$1 ORDER BY position`, [id]),
     db().query<{ module: string; values: Record<string,string> }>('SELECT module,values FROM studio_records WHERE project_id=$1', [id]),
     db().query<Asset>(`SELECT ${assetColumns} FROM assets WHERE project_id=$1 ORDER BY created_at DESC`, [id]),
     db().query('SELECT id,status,error,created_at AS "createdAt" FROM renders WHERE project_id=$1 ORDER BY created_at DESC LIMIT 40', [id]),
+    db().query('SELECT id,provider,status,asset_id AS "assetId",error,created_at AS "createdAt" FROM generations WHERE project_id=$1 ORDER BY created_at DESC LIMIT 40', [id]),
   ]);
-  return { scenes: scenes.rows, records: Object.fromEntries(records.rows.map(row => [row.module, row.values])), assets: assets.rows, renders: renders.rows };
+  return { scenes: scenes.rows, records: Object.fromEntries(records.rows.map(row => [row.module, row.values])), assets: assets.rows, renders: renders.rows, generations: generations.rows };
 }

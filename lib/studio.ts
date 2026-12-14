@@ -91,3 +91,17 @@ export function dimensions(resolution: string, ratio: string, customWidth: numbe
   const even = (value: number) => Math.round(value / 2) * 2;
   return { width: even(edge * a / Math.max(a, b)), height: even(edge * b / Math.max(a, b)) };
 }
+
+export const modeDirections: Record<(typeof modes)[number], string> = {
+  'AI Auto Director': 'Elabore o plano de produção completo, da estratégia à lista de takes, com verificações de continuidade.',
+  'Professional Manual Studio': 'Use as decisões manuais já salvas. Indique apenas as decisões pendentes e organize a ordem de execução.',
+  'Quick Commercial': 'Estruture abertura, plano de produto e chamada para ação, com uma ideia principal e cortes econômicos.',
+  'Cinematic Commercial': 'Defina arco visual, iluminação, ritmo e evolução do plano geral ao detalhe do produto.',
+  'Premium Campaign': 'Defina conceito principal, filme de campanha e adaptações por canal com identidade consistente.',
+  'Motion Experimental': 'Proponha estudos de movimento, tipografia, formas, ritmo e transições com uma restrição visual clara.',
+  'Image to Video': 'Parta da imagem fornecida e descreva apenas o movimento de câmera, sujeito e elementos secundários.',
+  'Product Photography': 'Prepare uma lista de fotos de produto por enquadramento, com fundos, luz e detalhes a preservar.',
+  'Brand Film': 'Traduza as diretrizes da marca em arco narrativo, identidade sonora e sequência de planos.',
+  'Social Ads Factory': 'Proponha variações verticais de abertura, benefício verificável e chamada para ação.',
+  'Scene Repair': 'Isole o defeito, identifique o que preservar e proponha um prompt para regenerar somente o take afetado.',
+};

@@ -22,7 +22,7 @@ export const sceneInput = z.object({
 export const platformInput = z.enum(platforms);
 export const providerInput = z.enum(providerNames);
 export const moduleInput = z.object({
-  module: z.string().refine(value => moduleIds.includes(value)), values: z.record(z.string().max(40), long).refine(values => Object.keys(values).length <= 24),
+  module: z.string().refine(value => moduleIds.includes(value) || (value.startsWith('prompts:') && uuid.safeParse(value.slice(8)).success)), values: z.record(z.string().max(40), long).refine(values => Object.keys(values).length <= 24),
 });
 export type Project = z.output<typeof projectInput> & { id: string; updatedAt: string; scenes: number };
 export type Scene = z.output<typeof sceneInput> & { id: string; position: number };

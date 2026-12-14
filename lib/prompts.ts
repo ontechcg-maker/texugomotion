@@ -1,5 +1,5 @@
 import type { Project, Scene } from './schemas';
-import { platforms } from './studio';
+import { modeDirections, platforms } from './studio';
 
 const directives: Record<(typeof platforms)[number], string> = {
   'Google Flow / Veo': 'Organize em sujeito, ação, ambiente, câmera, luz e som diegético. Gere cada take separadamente.',
@@ -17,11 +17,12 @@ export function adaptPrompt(platform: (typeof platforms)[number], project: Pick<
   const data = Object.entries(records).filter(([key]) => ['brand', 'product', 'character', 'director', 'photo', 'typography', 'text', 'camera', 'lighting', 'vfx', 'transition', 'color', 'background', 'logo', 'sound', 'motion', 'repair'].includes(key));
   return [
     platform, directives[platform], `Projeto: ${project.name} · ${project.mode}`,
+    modeDirections[project.mode],
     project.description && `Briefing: ${project.description}`,
     scene && `Take: ${scene.title}. ${scene.notes} Câmera: ${scene.camera || 'a definir'}. Duração editorial: ${scene.duration}s.`,
     ...data.map(([key, values]) => `${key}: ${Object.values(values).filter(Boolean).join(' · ')}`),
     instruction && `Direção adicional: ${instruction}`,
     `Entrega final: ${project.settings.ratio}, ${project.settings.resolution}, ${project.settings.fps} FPS, ${project.settings.duration}s. Adapte cada geração aos limites do modelo escolhido e finalize na timeline.`,
     'Preserve dimensões relativas, embalagem, rótulos, logotipos e personagens das referências. Use apenas características comerciais verificadas no briefing. Mantenha a continuidade entre takes.',
-  ].filter(Boolean).join('\n\n');
+  ].filter(Boolean).join('\n\n').slice(0, 6000);
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ArrowRight, Check, Copy, Film, Play, Save, Search, Shield, Sparkles, Volume2 } from 'lucide-react';
-import { activities, animations, backgrounds, motionGroups, motionStyles, providerNames, studioFields } from '@/lib/studio';
+import { activities, animations, backgrounds, modeDirections, motionGroups, motionStyles, providerNames, studioFields } from '@/lib/studio';
 import { Empty, Field, TextField, request, send, assetUrl, type Detail, type Run } from './shared';
 
 export type RoomActions = { detail?: Detail; run: Run; refresh: () => Promise<void>; token: string; authorize: () => void; navigate: (page: string) => void };
@@ -43,7 +43,7 @@ function PresetPreview({ preview, values, id }: { preview: string; values: Value
     '--effect-filter': filter || 'none',
   } as CSSProperties;
   return <section className="panel preview-panel">
-    <div className="panel-title"><h2>Pré-visualização</h2><button className="btn compact outline" onClick={() => setIteration(iteration + 1)}><Play size={14} /> Reproduzir</button></div>
+    <div className="panel-title"><h2>Pré-visualização</h2><button className="btn compact secondary" onClick={() => setIteration(iteration + 1)}><Play size={14} /> Reproduzir</button></div>
     <div className={`preset-stage special-${preview} effect-${values.effect || 'none'}`} style={appearance}>
       <div className="viewfinder" aria-hidden><span /><span /><span /><span /></div>
       {preview === 'text' ? <div key={iteration} className={`sample-text step-${anim}`}>{id === 'logo' && values.logoAsset ? <img src={assetUrl(values.projectId, values.logoAsset)} alt="Logotipo de referência" /> : values.text || (id === 'logo' ? 'TEXUGO' : 'Motion Studio')}</div>
@@ -87,6 +87,8 @@ export function StudioRoom({ id, detail, run, refresh, token, authorize, navigat
             <option value="">Selecione da biblioteca</option>{references.filter(asset => id !== 'logo' || asset.mime.startsWith('image/')).map(asset => <option value={asset.id} key={asset.id}>{asset.name}</option>)}
           </select>
         </Field>}
+        {id === 'text' && <label className="check"><input type="checkbox" checked={values.overlay === 'true'} onChange={event => set('overlay', String(event.target.checked))} />Incluir título sobre os takes no MP4</label>}
+        {id === 'text' && values.overlay === 'true' && <p className="panel-note">No MP4, as fontes usam equivalentes do servidor. Fade, Deslize e Pulso têm animações na exportação.</p>}
         {id === 'sound' && [['musicAsset', 'Trilha na exportação'], ['voiceAsset', 'Locução na exportação'], ['sfxAsset', 'Efeitos na exportação']].map(([key, label]) => <Field key={key} label={label}><select value={values[key] ?? ''} onChange={event => set(key, event.target.value)}><option value="">Sem faixa</option>{audio.map(asset => <option value={asset.id} key={asset.id}>{asset.name}</option>)}</select></Field>)}
         <div className="form-actions"><button className="btn gold" disabled={busy}><Save size={16} /> Salvar no projeto</button></div>
       </form>
@@ -94,24 +96,24 @@ export function StudioRoom({ id, detail, run, refresh, token, authorize, navigat
     {activity && <section className="panel roomy">
       <div className="panel-title"><h2>Assistência de IA</h2><Sparkles size={18} /></div>
       <p className="panel-note">Usa o modelo associado à atividade, com as referências textuais do projeto. Requer provedor configurado e token administrativo.</p>
-      <div className="form-actions start"><button className="btn outline" disabled={busy} onClick={() => {
+      <div className="form-actions start"><button className="btn secondary" disabled={busy} onClick={() => {
         if (!token) { authorize(); return; }
         void run(async () => {
           const instruction = Object.entries(values).filter(([key]) => !['reference', 'logoAsset', 'musicAsset', 'voiceAsset', 'sfxAsset'].includes(key)).map(([key, value]) => `${key}: ${value}`).join('\n').slice(0, 5200);
-          const task = id === 'director' ? 'Proponha estratégia, conceito, direção de arte e storyboard por take.'
+          const task = id === 'director' ? modeDirections[detail.project.mode]
             : id === 'repair' ? 'Prepare um plano de reparo e um prompt de regeneração com os aspectos que devem ser preservados.'
               : id === 'photo' ? 'Proponha um plano fotográfico para o produto com enquadramento, luz e fundo.'
                 : 'Proponha desenho de som, música, roteiro de voz e efeitos por take.';
           const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity, instruction: `${task}\n${instruction}` }, token);
           setAnswer(result.answer);
         });
-      }}><Sparkles size={16} /> Gerar orientação</button><button className="btn outline" onClick={() => navigate(id === 'director' ? 'storyboard' : 'prompts')}>Abrir {id === 'director' ? 'storyboard' : 'prompts'} <ArrowRight size={15} /></button></div>
-      {(answer || values.aiResult) && <div className="form-stack result"><textarea aria-label="Orientação de IA" rows={8} value={answer || values.aiResult} onChange={event => setAnswer(event.target.value)} /><div className="form-actions start"><button className="btn outline" onClick={() => void run(() => navigator.clipboard.writeText(answer || values.aiResult), 'Orientação copiada.')}><Copy size={16} /> Copiar</button><button className="btn outline" disabled={busy} onClick={() => void run(async () => { const aiResult = (answer || values.aiResult).slice(0, 6000); await saveRecord(detail, id, { ...values, aiResult }); set('aiResult', aiResult); await refresh(); }, 'Orientação salva.')}>Salvar orientação</button></div></div>}
+      }}><Sparkles size={16} /> Gerar orientação</button><button className="btn secondary" onClick={() => navigate(id === 'director' ? 'storyboard' : 'prompts')}>Abrir {id === 'director' ? 'storyboard' : 'prompts'} <ArrowRight size={15} /></button></div>
+      {(answer || values.aiResult) && <div className="form-stack result"><textarea aria-label="Orientação de IA" rows={8} value={answer || values.aiResult} onChange={event => setAnswer(event.target.value)} /><div className="form-actions start"><button className="btn secondary" onClick={() => void run(() => navigator.clipboard.writeText(answer || values.aiResult), 'Orientação copiada.')}><Copy size={16} /> Copiar</button><button className="btn secondary" disabled={busy} onClick={() => void run(async () => { const aiResult = (answer || values.aiResult).slice(0, 6000); await saveRecord(detail, id, { ...values, aiResult }); set('aiResult', aiResult); await refresh(); }, 'Orientação salva.')}>Salvar orientação</button></div></div>}
     </section>}
     {id === 'sound' && <section className="panel roomy form-stack"><div className="panel-title"><h2>Locução ElevenLabs</h2><Volume2 size={18} /></div>
       <p className="panel-note">Usa o roteiro da locução acima. Requer ELEVENLABS_API_KEY, ID da voz e autorização administrativa. O MP3 fica no Asset Manager.</p>
       <TextField label="ID da voz" value={voice} onChange={event => setVoice(event.target.value)} />
-      <div className="form-actions start"><button className="btn outline" disabled={busy || !voice.trim() || !values.voice?.trim()} onClick={() => {
+      <div className="form-actions start"><button className="btn secondary" disabled={busy || !voice.trim() || !values.voice?.trim()} onClick={() => {
         if (!token) { authorize(); return; }
         void run(async () => { await send(`${base}/tts`, 'POST', { text: values.voice, voiceId: voice.trim() }, token); await refresh(); }, 'Locução importada.');
       }}><Volume2 size={16} /> Gerar locução</button></div>
@@ -137,7 +139,7 @@ export function MotionLibrary({ detail, run, refresh, navigate }: RoomActions) {
       </button>;
     })}</div>
     {!visible.length && <section className="panel"><Empty icon="motion" title="Nenhum estilo encontrado">Tente outro termo ou categoria.</Empty></section>}
-    {!detail && choice && <div className="form-actions start"><button className="btn outline" onClick={() => navigate('projects')}><Film size={17} /> Selecionar projeto para salvar estilos</button></div>}
+    {!detail && choice && <div className="form-actions start"><button className="btn secondary" onClick={() => navigate('projects')}><Film size={17} /> Selecionar projeto para salvar estilos</button></div>}
   </>;
 }
 
@@ -165,7 +167,7 @@ export function ProviderManager({ run, token, authorize }: RoomActions) {
   const operation = async (work: () => Promise<void>) => { setLoading(true); await run(work); setLoading(false); };
   return <div className="room-layout">
     <section className="panel roomy">
-      <div className="panel-title"><h2>Provedores</h2><button className="btn outline compact" onClick={authorize}><Shield size={15} /> Alterar token</button></div>
+      <div className="panel-title"><h2>Provedores</h2><button className="btn secondary compact" onClick={authorize}><Shield size={15} /> Alterar token</button></div>
       {failure && !details && <p role="alert" className="panel-note">{failure}</p>}
       <div className="provider-list">{providerNames.map(id => <button className={provider === id ? 'selected' : ''} key={id} onClick={() => { setProvider(id); setModel(''); setAnswer(''); }}><span>{providerLabels[id]}</span><small>{details?.providers.find(item => item.id === id)?.configured ? 'Configurado' : 'Credencial ou URL necessária'}</small></button>)}</div>
     </section>
@@ -176,8 +178,8 @@ export function ProviderManager({ run, token, authorize }: RoomActions) {
       }}>{Object.entries(activities).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></Field>
       <Field label="ID do modelo"><input value={model} onChange={event => setModel(event.target.value)} placeholder="namespace/modelo" list={provider === 'openrouter' ? 'openrouter-models' : undefined} /></Field>
       <datalist id="openrouter-models">{models.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</datalist>
-      {provider === 'openrouter' && <div className="form-actions start"><button className="btn outline" disabled={loading} onClick={() => void operation(async () => { const result = await send<{ models: typeof models }>('/api/providers/catalog', 'GET', undefined, token); setModels(result.models); setAnswer(`${result.models.length} modelos carregados.`); })}>Consultar catálogo OpenRouter</button></div>}
-      <div className="form-actions start"><button className="btn outline" disabled={loading || !model} onClick={() => void operation(async () => { const result = await send<{ answer: string }>('/api/providers/test', 'POST', { provider, model }, token); setAnswer(result.answer); })}>Testar conexão</button>
+      {provider === 'openrouter' && <div className="form-actions start"><button className="btn secondary" disabled={loading} onClick={() => void operation(async () => { const result = await send<{ models: typeof models }>('/api/providers/catalog', 'GET', undefined, token); setModels(result.models); setAnswer(`${result.models.length} modelos carregados.`); })}>Consultar catálogo OpenRouter</button></div>}
+      <div className="form-actions start"><button className="btn secondary" disabled={loading || !model} onClick={() => void operation(async () => { const result = await send<{ answer: string }>('/api/providers/test', 'POST', { provider, model }, token); setAnswer(result.answer); })}>Testar conexão</button>
         <button className="btn gold" disabled={loading || !model} onClick={() => void operation(async () => { await send('/api/providers', 'PUT', { activity, provider, model }, token); setDetails(await send<ProviderInfo>('/api/providers', 'GET', undefined, token)); setAnswer('Modelo associado à atividade.'); })}><Save size={16} /> Associar modelo</button></div>
       {answer && <output className="output">{answer}</output>}
       {details?.assignments.map(entry => <small className="muted" key={entry.activity}>{activities[entry.activity]} · {providerLabels[entry.provider]} · {entry.model}</small>)}

@@ -2,7 +2,7 @@
 
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Clapperboard, FolderClosed, Layers3, Plus, Sparkles } from 'lucide-react';
 import type { Project } from '@/lib/schemas';
-import { moduleGroups, motionStyles, stages } from '@/lib/studio';
+import { moduleGroups, moduleIds, motionStyles, stages } from '@/lib/studio';
 import { Empty, ModuleIcon } from './shared';
 
 function ProjectRows({ projects, open }: { projects: Project[]; open: (id: string) => void }) {
@@ -28,7 +28,7 @@ export function Dashboard({ projects, add, navigate, open }: { projects: Project
     { icon: FolderClosed, value: projects.length, label: 'Projetos no workspace', tone: 'gold' },
     { icon: Clapperboard, value: projects.reduce((sum, project) => sum + project.scenes, 0), label: 'Takes na produção', tone: 'blue' },
     { icon: Layers3, value: motionStyles.length, label: 'Estilos de motion', tone: 'violet' },
-    { icon: Sparkles, value: moduleGroups.flatMap(group => group.items).length, label: 'Módulos do estúdio', tone: 'green' },
+    { icon: Sparkles, value: moduleIds.length, label: 'Módulos do estúdio', tone: 'green' },
   ];
   return <div className="dashboard">
     <div className="page-heading dashboard-heading"><div><h1>Dashboard</h1><p>Seu workspace de produção audiovisual.</p></div><button className="btn gold" onClick={add}><Plus size={18} /> Novo projeto</button></div>

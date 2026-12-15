@@ -8,12 +8,16 @@ import { Dashboard, Projects } from './dashboard';
 import { Empty, Field, Modal, ModuleIcon, Notice, TextField, request, send, type Detail, type Run } from './shared';
 import { ProviderManager, StudioRoom } from './rooms';
 import { MotionLibrary } from './motion-library';
+import { UserManual } from './user-manual';
 import { ProductionRoom, ProjectSettings } from './production';
 
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
 type Toast = { text: string; error?: boolean };
 
+const workspacePages = ['dashboard', 'projects', 'providers', 'motion', 'manual'];
+
 const moduleDescriptions: Record<string, string> = {
+  manual: 'Acompanhe um projeto de exemplo, do briefing à exportação.',
   projects: 'Organize seus briefings, materiais e entregas.', director: 'Transforme o briefing em estratégia e direção de arte.',
   photo: 'Defina enquadramento, luz e fundo para fotos de produto.', motion: 'Explore e selecione estilos para a direção de movimento.',
   typography: 'Compare famílias tipográficas, tamanhos e cores.', text: 'Experimente o movimento da tipografia.',
@@ -96,7 +100,8 @@ export function Workspace() {
     }).catch(error => { setReady(false); notify(error.message, true); });
     const fromHash = () => {
       const target = location.hash.slice(1);
-      setPage([...modules.map(item => item.id), 'project'].includes(target) ? target : 'dashboard');
+      setPage(target.startsWith('manual/') ? 'manual' :
+        target === 'project' || modules.some(item => item.id === target) ? target : 'dashboard');
     };
     const keys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setModal('search'); }
@@ -145,7 +150,7 @@ export function Workspace() {
   }
 
   const name = page === 'project' ? detail?.project.name || 'Projeto' : modules.find(item => item.id === page)?.name;
-  const requiresProject = !['dashboard', 'projects', 'providers', 'motion'].includes(page);
+  const requiresProject = !workspacePages.includes(page);
   const goToProject = (id: string) => { select(id); navigate('project'); };
   const operations = { detail, run, refresh: async () => { await refresh(); await loadProjects(); }, token, authorize: () => setModal('admin'), navigate };
 
@@ -176,14 +181,15 @@ export function Workspace() {
         {page === 'dashboard' ? <Dashboard projects={projects} navigate={navigate} open={goToProject} add={() => setModal('new')} /> : <>
           <div className="page-heading"><div><h1>{name}</h1><p>{page === 'project' ? 'Briefing, parâmetros de entrega e andamento da produção.' : moduleDescriptions[page]}</p></div>
             {page === 'projects' ? <button className="btn gold" onClick={() => setModal('new')}><Plus size={18} /> Novo projeto</button>
-              : page !== 'providers' && projects.length > 0 && <label className="project-select"><ModuleIcon id="projects" size={16} /><select aria-label="Projeto ativo" value={selected} onChange={event => select(event.target.value)}><option value="" disabled>Selecione um projeto</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select><ChevronDown size={14} /></label>}
+              : page !== 'providers' && page !== 'manual' && projects.length > 0 && <label className="project-select"><ModuleIcon id="projects" size={16} /><select aria-label="Projeto ativo" value={selected} onChange={event => select(event.target.value)}><option value="" disabled>Selecione um projeto</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select><ChevronDown size={14} /></label>}
           </div>
           {page === 'projects' && <Projects projects={projects} open={goToProject} add={() => setModal('new')} />}
           {page === 'providers' && <ProviderManager {...operations} />}
+          {page === 'manual' && <UserManual />}
           {page === 'motion' && <MotionLibrary key={selected} {...operations} />}
           {requiresProject && !detail && <section className="panel"><Empty title={selected ? 'Carregando projeto…' : 'Selecione ou crie um projeto'} icon={page} action={selected ? <button className="btn secondary" onClick={() => void run(() => refresh())}>Atualizar</button> : <button className="btn gold" onClick={() => setModal('new')}><Plus size={16} /> Novo projeto</button>}>{selected ? 'Buscando dados do workspace.' : 'Os dados deste módulo são salvos no projeto ativo.'}</Empty></section>}
           {detail && page === 'project' && <ProjectSettings key={selected} {...operations} detail={detail} onDelete={async () => { const list = await loadProjects(); select(list[0]?.id ?? ''); navigate('projects'); }} />}
-          {detail && !['project', 'dashboard', 'projects', 'providers', 'motion'].includes(page) && <StudioRoom key={`${selected}:${page}`} id={page} detail={detail} run={run} refresh={operations.refresh} token={token} authorize={operations.authorize} navigate={navigate} busy={busy} />}
+          {detail && page !== 'project' && requiresProject && <StudioRoom key={`${selected}:${page}`} id={page} detail={detail} run={run} refresh={operations.refresh} token={token} authorize={operations.authorize} navigate={navigate} busy={busy} />}
           {detail && ['storyboard', 'timeline', 'assets', 'prompts', 'qc', 'exports'].includes(page) && <ProductionRoom key={`${selected}:${page}`} id={page} {...operations} detail={detail} busy={busy} />}
         </>}
       </div>

@@ -2,7 +2,7 @@
 
 import type { ReactNode, InputHTMLAttributes } from 'react';
 import {
-  Aperture, AudioLines, Camera, ClipboardCheck, Download, Film, FolderClosed, FolderOpen, Image,
+  Aperture, AudioLines, BookOpen, Camera, ClipboardCheck, Download, Film, FolderClosed, FolderOpen, Image,
   Layers, LayoutGrid, Lightbulb, PackageCheck, Palette, PanelsTopLeft, ScanLine, Settings2,
   Shapes, Sparkles, Terminal, TextCursorInput, Type, UserRoundCheck, Video, WandSparkles, Waves,
   X, CircleAlert, CheckCircle2,
@@ -11,7 +11,7 @@ import type { Asset, Project, Render, Scene } from '@/lib/schemas';
 import type { Generation } from '@/lib/generation';
 import { modules } from '@/lib/studio';
 
-const icons = { Aperture, AudioLines, Camera, ClipboardCheck, Download, Film, FolderClosed, FolderOpen, Image, Layers, LayoutGrid, Lightbulb, PackageCheck, Palette, PanelsTopLeft, ScanLine, Settings2, Shapes, Sparkles, Terminal, TextCursorInput, Type, UserRoundCheck, Video, WandSparkles, Waves };
+const icons = { Aperture, AudioLines, BookOpen, Camera, ClipboardCheck, Download, Film, FolderClosed, FolderOpen, Image, Layers, LayoutGrid, Lightbulb, PackageCheck, Palette, PanelsTopLeft, ScanLine, Settings2, Shapes, Sparkles, Terminal, TextCursorInput, Type, UserRoundCheck, Video, WandSparkles, Waves };
 export function ModuleIcon({ id, size = 18 }: { id: string; size?: number }) {
   const name = modules.find(module => module.id === id)?.icon as keyof typeof icons;
   const Icon = icons[name] ?? Aperture;

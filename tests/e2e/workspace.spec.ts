@@ -124,3 +124,28 @@ test('abre os 26 módulos a partir da navegação', async ({ page }) => {
   const { projects } = await page.request.get('/api/projects').then(response => response.json());
   expect((await page.request.delete(`/api/projects/${projects[0].id}`)).ok()).toBeTruthy();
 });
+
+test('consulta o manual no celular sem criar projeto', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Abrir navegação' }).click();
+  await page.getByRole('button', { name: 'Manual de uso', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Manual de uso', exact: true })).toBeVisible();
+
+  const contents = page.getByRole('navigation', { name: 'Sumário do manual' });
+  await contents.getByRole('link', { name: 'Explore estilos e gere prompts' }).click();
+  await expect(page).toHaveURL(/#manual\/estilos$/);
+  await page.reload();
+  const preview = page.getByRole('img', { name: /Prévia do estilo Dolly lento/ });
+  await expect(preview).toBeInViewport();
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText('Selecione ou crie um projeto')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const pdfUrl = await page.getByRole('link', { name: 'Abrir PDF' }).getAttribute('href');
+  expect(pdfUrl).toBeTruthy();
+  const pdf = await page.request.get(pdfUrl!);
+  expect(pdf.ok()).toBeTruthy();
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+});

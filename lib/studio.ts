@@ -54,7 +54,7 @@ export const studioFields: Record<string, { fields: Field[]; preview?: string; a
 
 export const moduleGroups = [
   { label: 'WORKSPACE', items: [
-    ['dashboard', 'Dashboard', 'LayoutGrid'], ['projects', 'Projetos', 'FolderClosed'], ['director', 'AI Creative Director', 'Sparkles'],
+    ['dashboard', 'Dashboard', 'LayoutGrid'], ['projects', 'Projetos', 'FolderClosed'], ['director', 'AI Creative Director', 'Sparkles'], ['manual', 'Manual de uso', 'BookOpen'],
   ] },
   { label: 'ESTÚDIOS CRIATIVOS', items: [
     ['photo', 'Product Photography', 'Camera'], ['motion', 'Motion Library', 'Waves'], ['typography', 'Typography Studio', 'Type'],
@@ -71,7 +71,7 @@ export const moduleGroups = [
   { label: 'CONFIGURAÇÕES', items: [['providers', 'AI Provider Manager', 'Settings2']] },
 ];
 export const modules = moduleGroups.flatMap(group => group.items.map(([id, name, icon]) => ({ id, name, icon })));
-export const moduleIds = modules.map(module => module.id);
+export const moduleIds = modules.filter(module => module.id !== 'manual').map(module => module.id);
 
 export const quality = [
   'Produto, embalagem e logotipo conferidos com as referências',

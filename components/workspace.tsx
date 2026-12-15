@@ -6,7 +6,8 @@ import { defaultSettings, type Project } from '@/lib/schemas';
 import { modeDirections, modes, moduleGroups, modules } from '@/lib/studio';
 import { Dashboard, Projects } from './dashboard';
 import { Empty, Field, Modal, ModuleIcon, Notice, TextField, request, send, type Detail, type Run } from './shared';
-import { MotionLibrary, ProviderManager, StudioRoom } from './rooms';
+import { ProviderManager, StudioRoom } from './rooms';
+import { MotionLibrary } from './motion-library';
 import { ProductionRoom, ProjectSettings } from './production';
 
 type InstallEvent = Event & { prompt: () => Promise<unknown> };

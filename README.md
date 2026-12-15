@@ -17,7 +17,7 @@ Estúdio audiovisual em português brasileiro, com Next.js, React, TypeScript, T
 | --- | --- |
 | Dashboard e Projetos | Indicadores do workspace, lista de projetos, edição de briefing e etapas, busca de módulos, exclusão confirmada e parâmetros do vídeo final |
 | AI Creative Director e Product Photography | Planejamento, briefing e referências persistentes, prévias de luz e assistência textual via provedor |
-| Motion Library e Typography Studio | 60 estilos filtráveis em seis categorias, seleção persistente e prévias tipográficas com famílias disponíveis no navegador |
+| Motion Library e Typography Studio | 60 estilos filtráveis em seis categorias, com imagens e demonstrações animadas ilustrativas, seleção persistente e prévias tipográficas com famílias disponíveis no navegador |
 | Text Motion e Camera Lab | Prévia animada de tipografia e câmera. Título opcional no MP4 com equivalentes tipográficos do servidor. O movimento de câmera também entra nos prompts |
 | Lighting, VFX, Transition, Color, Background e Logo Animation | Pré-visualizações, propriedades e adaptação de prompts. Exportação aplica gradações predefinidas e Fade. É possível visualizar um logotipo importado |
 | Brand Kit, Product Lock e Character Lock | Identidade, características verificadas, restrições e associação de referências. Os locks são instruções de continuidade para prompts, com verificação humana |

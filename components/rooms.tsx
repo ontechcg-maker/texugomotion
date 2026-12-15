@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRight, Check, Copy, Film, Play, Save, Search, Shield, Sparkles, Volume2 } from 'lucide-react';
-import { activities, animations, backgrounds, modeDirections, motionGroups, motionStyles, providerNames, studioFields } from '@/lib/studio';
+import { ArrowRight, Copy, Play, Save, Shield, Sparkles, Volume2 } from 'lucide-react';
+import { activities, animations, backgrounds, modeDirections, providerNames, studioFields } from '@/lib/studio';
 import { Empty, Field, TextField, request, send, assetUrl, type Detail, type Run } from './shared';
 
 export type RoomActions = { detail?: Detail; run: Run; refresh: () => Promise<void>; token: string; authorize: () => void; navigate: (page: string) => void };
@@ -119,28 +119,6 @@ export function StudioRoom({ id, detail, run, refresh, token, authorize, navigat
       }}><Volume2 size={16} /> Gerar locução</button></div>
     </section>}
   </div>;
-}
-
-export function MotionLibrary({ detail, run, refresh, navigate }: RoomActions) {
-  const [group, setGroup] = useState('Todos');
-  const [query, setQuery] = useState('');
-  const [choice, setChoice] = useState(detail?.records.motion?.name ?? '');
-  const visible = motionStyles.filter(style => (group === 'Todos' || style.group === group) && style.name.toLowerCase().includes(query.toLowerCase()));
-  return <>
-    <div className="filter-bar"><div className="tabs">{['Todos', ...motionGroups.map(([name]) => name)].map(name => <button key={name} className={name === group ? 'selected' : ''} onClick={() => setGroup(name)}>{name}</button>)}</div><label className="inline-search"><Search size={16} /><input aria-label="Buscar estilo" placeholder="Buscar estilo" value={query} onChange={event => setQuery(event.target.value)} /></label></div>
-    <div className="motion-grid">{visible.map(style => {
-      const index = motionStyles.indexOf(style);
-      return <button className={`panel motion-card ${choice === style.name ? 'chosen' : ''}`} onClick={() => {
-        setChoice(style.name);
-        if (detail) void run(async () => { await saveRecord(detail, 'motion', { name: style.name, group: style.group, preview: style.animation }); await refresh(); }, 'Estilo salvo no projeto.');
-      }} key={style.name}>
-        <div className={`motion-art motion-art-${motionGroups.findIndex(([name]) => name === style.group)}`} style={{ '--angle': `${index * 21}deg`, '--delay': `${index * -0.13}s` } as CSSProperties}><div /><span><Play size={17} /></span></div>
-        <div className="motion-label"><span><strong>{style.name}</strong><small>{style.group}</small></span>{choice === style.name && <Check size={17} />}</div>
-      </button>;
-    })}</div>
-    {!visible.length && <section className="panel"><Empty icon="motion" title="Nenhum estilo encontrado">Tente outro termo ou categoria.</Empty></section>}
-    {!detail && choice && <div className="form-actions start"><button className="btn secondary" onClick={() => navigate('projects')}><Film size={17} /> Selecionar projeto para salvar estilos</button></div>}
-  </>;
 }
 
 const providerLabels: Record<(typeof providerNames)[number], string> = {

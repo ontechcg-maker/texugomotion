@@ -176,28 +176,169 @@ input[type=checkbox]{accent-color:var(--gold)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .inline-search{display:flex;align-items:center;gap:6px;border-radius:7px;border:1px solid #30333c;padding-left:8px;color:#a3a8b4}
 .inline-search input{border:0;background:transparent}
-.motion-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.motion-card{overflow:hidden;text-align:left}
-.motion-card:hover,.motion-card.chosen{border-color:#7c632f}
-.motion-art{height:120px;display:grid;place-items:center;overflow:hidden;position:relative;isolation:isolate;background:radial-gradient(ellipse at 60% 65%,#4b3015,#19171a 68%)}
-.motion-art>div{width:68px;height:68px;transform:rotate(var(--angle));border:1px solid #e0b766;background:repeating-linear-gradient(35deg,#f1b75e48 0 2px,transparent 3px 8px);border-radius:21%;box-shadow:0 0 23px #d5a65445;animation:motion-sample 3s var(--delay) infinite alternate paused}
-.motion-card:hover .motion-art>div,.motion-card.chosen .motion-art>div{animation-play-state:running}
-.motion-art>span{display:grid;place-items:center;border-radius:50%;background:#101216b3;border:1px solid #f4ce8845;color:#f1cb80;width:31px;height:31px;position:absolute}
-.motion-art-1{background:radial-gradient(ellipse,#43315c,#17151e 70%)}
-.motion-art-1>div{border-radius:50%;border-color:#aa91e4}
-.motion-art-2{background:radial-gradient(ellipse,#264659,#141921 70%)}
-.motion-art-2>div{height:36px;border-color:#a6d5f1}
-.motion-art-3{background:radial-gradient(ellipse,#502e4b,#1a151f 70%)}
-.motion-art-3>div{border-radius:0;border-color:#c8a0c2}
-.motion-art-4{background:radial-gradient(ellipse,#294d40,#181d19 70%)}
-.motion-art-4>div{width:36px;border-color:#a3d7b5}
-.motion-art-5{background:radial-gradient(ellipse,#3e505a,#141619 70%)}
-.motion-art-5>div{border-radius:50%;filter:blur(1px)}
-.motion-label{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}
-.motion-label strong,.motion-label small{display:block}
-.motion-label small{color:#a4a6b0;margin-top:2px}
-.motion-label svg{color:var(--gold)}
-@keyframes motion-sample{0%{transform:translateX(-18%) rotate(var(--angle)) scale(.85)}100%{transform:translateX(18%) rotate(calc(var(--angle) + 44deg)) scale(1.13)}}
+/* Motion Library */
+.motion-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.motion-card { overflow:hidden; text-align:left; }
+.motion-card:hover, .motion-card.chosen { border-color:#7c632f; }
+.motion-thumbnail { position:relative; display:block; width:100%; color:inherit; }
+.motion-thumbnail:focus-visible { outline-offset:-3px; }
+.motion-sample {
+  position:relative; display:grid; place-items:center; isolation:isolate;
+  overflow:hidden; aspect-ratio:16/9; container-type:inline-size; background:#17191e;
+}
+.motion-image, .motion-second, .motion-overlay {
+  position:absolute; inset:0; width:100%; height:100%;
+}
+.motion-image, .motion-second { object-fit:cover; object-position:var(--motion-position) var(--motion-vertical-position,50%); }
+.motion-overlay { pointer-events:none; background:linear-gradient(0deg,#08090fa3,transparent 63%); }
+.motion-play {
+  position:absolute; inset:auto 9px 9px auto; display:grid; place-items:center;
+  width:36px; height:36px; border-radius:50%; background:#101216d9; border:1px solid #f4ce8873; color:#f1cb80;
+}
+.motion-thumbnail:hover .motion-play { background:#e9c36b; color:#19130b; }
+.motion-label { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; }
+.motion-label strong, .motion-label small { display:block; }
+.motion-label small { color:#a4a6b0; margin-top:2px; }
+.motion-label button { color:var(--gold); flex-shrink:0; }
+.modal:has(.motion-demo) { width:min(100%,720px); }
+.motion-demo { position:relative; overflow:hidden; border-radius:9px; border:1px solid var(--line); }
+.motion-control { position:absolute; right:10px; bottom:10px; }
+.motion-description { color:var(--muted); padding:12px 0 2px; }
+.motion-type, .motion-count {
+  position:relative; display:flex; justify-content:center; align-items:center; gap:.35em;
+  color:white; font-weight:800; font-size:clamp(14px,9cqi,54px); text-shadow:0 3px 12px #111;
+}
+.motion-count { display:grid; font-size:clamp(24px,20cqi,110px); }
+.motion-count span { grid-area:1/1; }
+.motion-count span:not(:first-child) { opacity:0; }
+
+.motion-sample[data-animated="true"] .motion-image { animation:var(--motion-image, none); }
+.motion-sample[data-animated="true"] .motion-overlay { animation:var(--motion-overlay, none); }
+.motion-sample[data-animated="true"] .motion-type { animation:var(--motion-type, none); }
+.motion-sample[data-animated="true"] .motion-second { animation:var(--motion-second, none); }
+
+.effect-approach { --motion-image:motion-approach 4s ease-in-out infinite alternate; }
+.effect-orbit { --motion-image:motion-orbit 4s ease-in-out infinite alternate; }
+.effect-reveal { --motion-image:motion-reveal 3.8s ease-in-out infinite; }
+.effect-pan { --motion-image:motion-pan 5s ease-in-out infinite alternate; }
+.effect-rise { --motion-image:motion-rise 3.6s ease-in-out infinite alternate; }
+.effect-focus { --motion-image:motion-focus 3.6s ease-in-out infinite alternate; }
+.effect-handheld { --motion-image:motion-handheld 2s ease-in-out infinite alternate; }
+.effect-snap { --motion-image:motion-snap 3s cubic-bezier(.7,.03,.2,1) infinite alternate; }
+.effect-silhouette { --motion-image:motion-silhouette 4s ease-in-out infinite alternate; }
+.effect-travel { --motion-image:motion-travel 4s ease-in-out infinite alternate; }
+.effect-liquid { --motion-image:motion-liquid 3.6s ease-in-out infinite alternate; }
+.effect-turn { --motion-image:motion-turn 4s ease-in-out infinite; }
+.effect-burst { --motion-image:motion-burst 3.4s ease-out infinite; }
+.effect-float { --motion-image:motion-float 3.6s ease-in-out infinite; }
+.effect-sweep, .effect-reflect { --motion-overlay:motion-light 3.7s ease-in-out infinite alternate; }
+.effect-sweep[data-animated="true"] .motion-overlay,
+.effect-reflect[data-animated="true"] .motion-overlay {
+  background:linear-gradient(115deg,transparent 36%,#ffdaa287 50%,transparent 63%); inset:0 -36%; width:172%;
+}
+.effect-type-slide { --motion-type:motion-type-slide 3s ease-in-out infinite; }
+.effect-type-mask { --motion-type:motion-reveal 3s ease-in-out infinite; }
+.effect-type-letter { --motion-type:motion-reveal 3.4s steps(11,end) infinite; }
+.effect-type-pulse { --motion-type:motion-beat 1.9s ease-in-out infinite; }
+.effect-type-bounce { --motion-type:motion-bounce 3s ease-out infinite; }
+.effect-type-rise { --motion-type:motion-type-rise 3.2s ease-in-out infinite; }
+.effect-type-roll { --motion-type:motion-type-roll 3s ease-in-out infinite; }
+.effect-type-spacing { --motion-type:motion-spacing 3s ease-in-out infinite alternate; }
+.effect-type-tracking { --motion-type:motion-spacing 3s ease-in-out infinite alternate-reverse; }
+.effect-type-words[data-animated="true"] .motion-type span { animation:motion-words 3.4s ease-out infinite; }
+.effect-type-words[data-animated="true"] .motion-type span + span { animation-delay:.4s; }
+.effect-glitch { --motion-image:motion-glitch 3s steps(1,end) infinite; }
+.effect-fragment { --motion-image:motion-fragment 3s ease-in-out infinite alternate; }
+.effect-pulse { --motion-image:motion-silhouette 2s ease-in-out infinite alternate; }
+.effect-mirror { --motion-image:motion-mirror 3s steps(1,end) infinite; }
+.effect-kaleidoscope { --motion-image:motion-orbit 4s ease-in-out infinite alternate; }
+.motion-mirrors {
+  position:absolute; inset:-12%; display:grid; grid-template-columns:1fr 1fr;
+  grid-template-rows:1fr 1fr; animation:motion-mirrors 5s ease-in-out infinite alternate;
+}
+.motion-mirrors img { width:100%; height:100%; object-fit:cover; object-position:75% center; }
+.motion-mirrors img:nth-child(2) { transform:scaleX(-1); }
+.motion-mirrors img:nth-child(3) { transform:scaleY(-1); }
+.motion-mirrors img:nth-child(4) { transform:scale(-1); }
+.effect-kaleidoscope[data-animated="true"] .motion-image { display:none; }
+.effect-match { --motion-second:motion-match 3s steps(1,end) infinite; }
+.effect-whip { --motion-image:motion-whip 3s ease-in-out infinite alternate; }
+.effect-freeze { --motion-image:motion-freeze 3.4s ease-in-out infinite alternate; }
+.effect-split { --motion-second:motion-split 3s ease-in-out infinite alternate; }
+.effect-collage { --motion-second:motion-collage 4s ease-in-out infinite alternate; }
+.effect-split .motion-second { clip-path:inset(0 0 0 50%); }
+.effect-collage .motion-second { inset:auto 0 5% auto; width:53%; height:75%; border:4px solid #fff0d7; }
+.effect-countdown[data-animated="true"] .motion-count span:nth-child(1) { animation:motion-count-first 3s step-end infinite; }
+.effect-countdown[data-animated="true"] .motion-count span:nth-child(2) { animation:motion-count-second 3s step-end infinite; }
+.effect-countdown[data-animated="true"] .motion-count span:nth-child(3) { animation:motion-count-third 3s step-end infinite; }
+.effect-beat { --motion-image:motion-beat 1.4s ease-out infinite; }
+.effect-mist, .effect-halo, .effect-shadow, .effect-beam { --motion-overlay:motion-light 5s ease-in-out infinite alternate; }
+.effect-mist[data-animated="true"] .motion-overlay { background:radial-gradient(ellipse at 34% 78%,#98c8f374,transparent 67%); }
+.effect-halo[data-animated="true"] .motion-overlay { background:radial-gradient(ellipse at center,#ffce88a0,transparent 67%); }
+.effect-shadow[data-animated="true"] .motion-overlay { background:linear-gradient(115deg,transparent 25%,#040511aa 54%,transparent 78%); }
+.effect-beam[data-animated="true"] .motion-overlay { background:conic-gradient(from 120deg at 17% 0%,transparent 0deg,#ffd49876 13deg,transparent 35deg); }
+.effect-particles { --motion-overlay:motion-particles 6s linear infinite; }
+.effect-particles[data-animated="true"] .motion-overlay {
+  background:radial-gradient(circle,#f5ca7d 1.4px,transparent 2px) 0 0/49px 37px,
+    radial-gradient(circle,#ffd98b95 1px,transparent 2px) 5px 13px/31px 45px;
+}
+.effect-rain { --motion-overlay:motion-rain .9s linear infinite; }
+.effect-rain[data-animated="true"] .motion-overlay {
+  background:repeating-linear-gradient(105deg,transparent 0 29px,#a8c9f65c 30px,transparent 31px) 0 0/58px 110px;
+  mask-image:repeating-linear-gradient(0deg,black 0 20px,transparent 22px 39px);
+}
+.effect-grain { --motion-overlay:motion-noise .5s steps(4,end) infinite; }
+.effect-grain[data-animated="true"] .motion-overlay {
+  inset:-8%; width:116%; height:116%;
+  background:radial-gradient(circle,#ffffff40 1px,transparent 1.5px) 0 0/5px 7px,
+    radial-gradient(circle,#08080d93 1px,transparent 2px) 1px 4px/9px 7px;
+}
+.effect-dream { --motion-image:motion-dream 4s ease-in-out infinite alternate; }
+/* Set play state after animation shorthands so pausing preserves the current frame. */
+.motion-sample[data-animated="true"] { --motion-state:paused; }
+.motion-sample[data-playing="true"] { --motion-state:running; }
+.motion-sample[data-animated="true"] :is(.motion-image,.motion-second,.motion-overlay,.motion-type,.motion-type span,.motion-count span,.motion-mirrors) {
+  animation-play-state:var(--motion-state)!important;
+}
+@keyframes motion-mirrors { from{transform:scale(1.08) rotate(-9deg)} to{transform:scale(1.23) rotate(15deg)} }
+@keyframes motion-approach { from{transform:scale(1)} to{transform:scale(1.23)} }
+@keyframes motion-orbit { from{transform:perspective(520px) scale(1.15) rotateY(-12deg)} to{transform:perspective(520px) scale(1.2) rotateY(11deg)} }
+@keyframes motion-reveal { 0%{clip-path:inset(0 98% 0 0)} 48%,100%{clip-path:inset(0)} }
+@keyframes motion-pan { from{transform:scale(1.19) translateX(-7%)} to{transform:scale(1.19) translateX(7%)} }
+@keyframes motion-rise { from{transform:scale(1.25) translateY(8%)} to{transform:scale(1.25) translateY(-8%)} }
+@keyframes motion-focus { 0%,15%{filter:blur(10px)} 70%,100%{filter:blur(0)} }
+@keyframes motion-handheld { 0%{transform:scale(1.15) rotate(-1deg)} 30%{transform:scale(1.17) translate(1%,2%)} 75%{transform:scale(1.15) rotate(1.2deg)} 100%{transform:scale(1.16) translate(-1%,-1%)} }
+@keyframes motion-snap { 0%,30%{transform:scale(1)} 51%,100%{transform:scale(1.36)} }
+@keyframes motion-silhouette { 0%{filter:brightness(.58) contrast(1.38)} 100%{filter:brightness(1.13) contrast(1.02)} }
+@keyframes motion-travel { from{transform:scale(1.17) translate(-5%,4%)} to{transform:scale(1.31) translate(5%,-3%)} }
+@keyframes motion-liquid { from{transform:scale(1.17) skewX(-5deg) rotate(-2deg)} to{transform:scale(1.22) skewX(5deg) rotate(2deg)} }
+@keyframes motion-turn { 0%{transform:perspective(600px) scale(1.12) rotateY(0)} 50%{transform:perspective(600px) scale(1.12) rotateY(180deg)} 100%{transform:perspective(600px) scale(1.12) rotateY(360deg)} }
+@keyframes motion-burst { 0%{transform:scale(1.42);opacity:.26} 45%,100%{transform:scale(1);opacity:1} }
+@keyframes motion-float { 0%,100%{transform:scale(1.13) translateY(3%)} 50%{transform:scale(1.16) translateY(-4%)} }
+@keyframes motion-light { from{transform:translateX(-27%);opacity:.38} to{transform:translateX(27%);opacity:1} }
+@keyframes motion-type-slide { 0%{transform:translateX(-25%);opacity:0} 38%,90%{transform:translateX(0);opacity:1} 100%{opacity:0} }
+@keyframes motion-words { 0%{opacity:0;transform:translateY(.4em)} 20%,90%{opacity:1;transform:translateY(0)} 100%{opacity:0} }
+@keyframes motion-bounce { 0%{transform:scale(.48);opacity:0} 42%{transform:scale(1.16);opacity:1} 65%,100%{transform:scale(1);opacity:1} }
+@keyframes motion-type-rise { 0%{transform:translateY(100%);opacity:0} 45%,90%{transform:translateY(0);opacity:1} 100%{opacity:0} }
+@keyframes motion-type-roll { 0%{transform:perspective(400px) translateY(30%) rotateX(-70deg);opacity:0} 45%,100%{transform:perspective(400px) translateY(0) rotateX(0);opacity:1} }
+@keyframes motion-spacing { 0%{letter-spacing:0} 100%{letter-spacing:.16em} }
+@keyframes motion-glitch { 0%,54%,66%,100%{filter:none;transform:scale(1.06)} 55%{filter:hue-rotate(76deg) contrast(1.6);transform:scale(1.12) translateX(-3%)} 61%{filter:hue-rotate(-38deg) saturate(1.7);transform:scale(1.1) translateX(3%)} }
+@keyframes motion-fragment { 0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)} 55%{clip-path:polygon(0 0,100% 0,78% 46%,100% 100%,0 100%,24% 56%)} 100%{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)} }
+@keyframes motion-mirror { 0%,100%{transform:scaleX(1)} 50%{transform:scaleX(-1)} }
+@keyframes motion-match { 0%,100%{opacity:0} 50%{opacity:1} }
+@keyframes motion-whip { 0%,28%{transform:scale(1.27) translateX(-8%);filter:blur(0)} 46%{filter:blur(7px)} 67%,100%{transform:scale(1.27) translateX(8%);filter:blur(0)} }
+@keyframes motion-freeze { 0%{transform:scale(1.02)} 40%,76%{transform:scale(1.18);filter:saturate(.6)} 100%{transform:scale(1.25);filter:saturate(1)} }
+@keyframes motion-split { from{clip-path:inset(0 0 0 65%)} to{clip-path:inset(0 0 0 35%)} }
+@keyframes motion-collage { from{transform:translate(8%,7%) rotate(7deg)} to{transform:translate(-35%,-7%) rotate(-9deg)} }
+@keyframes motion-count-first { 0%{opacity:1} 33.333%{opacity:0} }
+@keyframes motion-count-second { 0%,66.667%{opacity:0} 33.333%{opacity:1} }
+@keyframes motion-count-third { 0%{opacity:0} 66.667%{opacity:1} }
+@keyframes motion-beat { 0%,82%,100%{transform:scale(1)} 16%{transform:scale(1.13)} }
+@keyframes motion-particles { from{background-position:0 0,5px 13px} to{background-position:49px -37px,36px -32px} }
+@keyframes motion-rain { from{background-position:0 0} to{background-position:0 110px} }
+@keyframes motion-noise { from{transform:translate(-2%,-1%);opacity:.35} to{transform:translate(2%,1%);opacity:.77} }
+@keyframes motion-dream { from{transform:scale(1.03);filter:blur(0)} to{transform:scale(1.18);filter:blur(3px) brightness(1.24)} }
+
 .provider-list,.asset-list,.scene-list{display:grid}
 .provider-list>button,.asset-list>div,.scene-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2a2d35;padding:9px;text-align:left}
 .provider-list>button.selected,.asset-list>div.selected{background:#282318;border-radius:6px;color:#e8be65}
@@ -230,7 +371,7 @@ input[type=checkbox]{accent-color:var(--gold)}
 @media(max-width:1100px){:root{--sidebar:218px}.page,.topbar{padding-inline:22px}.stat{padding-inline:9px;gap:8px}.stat .tile-icon{width:33px;height:33px}.motion-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:875px){.sidebar{transform:translateX(-100%);transition:transform .2s}.sidebar.open{transform:none}.sidebar-overlay{display:block;position:fixed;inset:0;background:#0009;z-index:19}.main{margin-left:0}.mobile-menu{display:inline-flex}.breadcrumb{margin-right:auto}.topbar{height:56px}}
 @media(max-width:620px){.page,.topbar{padding-inline:13px}.page{padding-top:18px}.page-heading{align-items:flex-start;gap:7px}.page-heading h1{font-size:24px}.page-heading p{font-size:12px}.search-button{min-width:0;padding:0;width:33px;justify-content:center}.search-button span,.search-button kbd,.breadcrumb>span,.breadcrumb>svg{display:none}.top-actions{gap:7px}.hero{min-height:295px;background-position:61% center}.hero::before{background:linear-gradient(90deg,#0c0b0af7,#110e0bb8 60%,#110e0b50)}.hero-content{padding:20px 16px}.hero h2{font-size:43px}.hero-mark{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 18px}.stat{min-height:65px}.stat strong{font-size:20px}.stat p{font-size:10px}.dash-columns,.room-layout,.room-layout.no-preview{grid-template-columns:1fr}.motion-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.project-select{max-width:130px}.roomy,.preview-panel{padding:12px}.scene-row{padding-inline:0;gap:3px}.scene-row .btn{padding-inline:6px}.scene-row .icon-button{min-width:25px}.hero-actions .btn{padding-inline:9px}.project-stage{display:none}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){*:not(.motion-sample[data-playing="true"] *),*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 @media(max-width:875px){.sidebar{visibility:hidden}.sidebar.open{visibility:visible}}
 

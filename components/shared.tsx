@@ -22,17 +22,20 @@ export type Detail = { project: Project; scenes: Scene[]; assets: Asset[]; recor
 export type Notify = (text: string, error?: boolean) => void;
 export type Run = <T>(operation: () => Promise<T>, success?: string) => Promise<T | undefined>;
 
+export class RequestError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...options, cache: 'no-store' });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error((body?.error || 'Serviço indisponível.') + (body?.fields?.filter(Boolean).length ? ` (${body.fields.join(', ')})` : ''));
+  if (!response.ok) throw new RequestError(response.status, (body?.error || 'Serviço indisponível.') + (body?.fields?.filter(Boolean).length ? ` (${body.fields.join(', ')})` : ''));
   return body as T;
 }
 
-export function send<T>(path: string, method: string, body?: unknown, token?: string) {
+export function send<T>(path: string, method: string, body?: unknown) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
   return request<T>(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 

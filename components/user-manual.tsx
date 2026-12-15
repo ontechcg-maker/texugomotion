@@ -71,7 +71,7 @@ const chapters: {
       <h3>Configuração administrativa</h3>
       <ol>
         <li>No Coolify, salve a chave do Gemini em <code>GEMINI_API_KEY</code> nas variáveis de produção do aplicativo e aplique o deploy se tiver alterado a variável.</li>
-        <li>No estúdio, clique no escudo. Em <strong>Acesso administrativo</strong>, informe o valor de <code>ADMIN_TOKEN</code> e clique em <strong>Usar token</strong>. Ao recarregar a página, pode ser necessário informá-lo de novo.</li>
+        <li>No estúdio, clique no escudo. Em <strong>Acesso administrativo</strong>, informe o valor de <code>ADMIN_TOKEN</code> e clique em <strong>Usar token</strong>. A sessão dura até quatro horas no mesmo navegador, inclusive após recarregar a página. Para encerrar antes, clique no escudo e em Encerrar sessão.</li>
         <li>No <strong>AI Provider Manager</strong>, escolha <strong>Gemini</strong> e informe <code>gemini-2.5-flash</code>. Use <strong>Testar conexão</strong> e <strong>Associar modelo</strong> para <strong>Direção criativa</strong> e <strong>Roteiro e storyboard</strong>.</li>
       </ol>
       <h3>Geração no projeto</h3>

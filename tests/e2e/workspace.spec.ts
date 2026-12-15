@@ -179,6 +179,14 @@ test('gera, copia e salva o prompt final do take escolhido', async ({ page, cont
     await auth.getByLabel('Token administrativo').fill(process.env.TEST_ADMIN_TOKEN!);
     await auth.getByRole('button', { name: 'Usar token' }).click();
 
+    await expect(page.getByRole('status')).toContainText('Acesso administrativo autorizado');
+    const cookie = (await context.cookies()).find(candidate => candidate.name === 'texugo_admin');
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.sameSite).toBe('Strict');
+    expect(cookie?.value.includes(process.env.TEST_ADMIN_TOKEN!)).toBe(false);
+    expect((await page.request.get('/api/providers')).status()).toBe(200);
+    expect((await page.request.delete('/api/admin-session')).status()).toBe(403);
+
     const english = 'A slow dolly in reveals the blue bottle under soft light.';
     await page.route(`**${api}/prompts`, route => {
       expect(route.request().postDataJSON()).toEqual(input);
@@ -201,6 +209,10 @@ test('gera, copia e salva o prompt final do take escolhido', async ({ page, cont
     await page.getByRole('combobox', { name: 'Plataforma' }).selectOption('Google Flow / Veo');
     await expect(editor).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Copiar', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Acesso administrativo' }).click();
+    await page.getByRole('button', { name: 'Encerrar sessão' }).click();
+    await expect(page.getByRole('status')).toContainText('Acesso administrativo encerrado');
+    expect((await page.request.get('/api/providers')).status()).toBe(401);
   } finally {
     await page.request.delete(api);
   }

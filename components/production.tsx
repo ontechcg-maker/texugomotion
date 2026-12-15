@@ -57,7 +57,7 @@ const blankScene = { title: '', notes: '', camera: '', duration: 3, assetId: nul
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const fixed = (size: number) => `${(size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MiB`;
 
-function Scenes({ detail, id, busy, run, refresh, navigate, token, authorize }: ProductionProps) {
+function Scenes({ detail, id, busy, run, refresh, navigate, authorized, authorize }: ProductionProps) {
   const [edit, setEdit] = useState<Scene | 'new'>();
   const [proposal, setProposal] = useState<string>();
   const [selection, setSelection] = useState(detail.scenes[0]?.id ?? '');
@@ -109,10 +109,10 @@ function Scenes({ detail, id, busy, run, refresh, navigate, token, authorize }: 
       <p className="panel-note">Escreva ou peça uma proposta de storyboard para revisar antes de adicionar à sequência. A chamada de IA exige o modelo de roteiro e o token administrativo.</p>
       <div className="form-actions start"><button className="btn secondary" onClick={() => setProposal(proposal ?? '')}>Escrever takes em lote</button>
         <button className="btn secondary" disabled={busy} onClick={() => {
-          if (!token) { authorize(); return; }
+          if (!authorized) { authorize(); return; }
           void run(async () => {
             const instruction = `${modeDirections[detail.project.mode]} Proponha até 12 takes para ${detail.project.settings.duration}s. Entregue somente uma linha por take, no formato Título | segundos | descrição. Use segundos numéricos e nenhum caractere | na descrição.`;
-            const result = await send<{ answer: string }>(`/api/projects/${detail.project.id}/ai`, 'POST', { activity: 'roteiro', instruction }, token);
+            const result = await send<{ answer: string }>(`/api/projects/${detail.project.id}/ai`, 'POST', { activity: 'roteiro', instruction });
             setProposal(result.answer);
           });
         }}><Sparkles size={16} /> Sugerir takes com IA</button></div>
@@ -178,7 +178,7 @@ const generatorNotes: Record<GenerationProvider, string> = {
   hailuo: 'MiniMax Hailuo 2.3 · texto para vídeo · 768p · 6 segundos · até 2.000 caracteres.',
 };
 
-function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: ProductionProps) {
+function Prompts({ detail, busy, run, refresh, navigate, authorized, authorize }: ProductionProps) {
   const [platform, setPlatform] = useState(detail.records.prompts?.platform || platforms[0]);
   const [sceneId, setSceneId] = useState('');
   const [instruction, setInstruction] = useState(detail.records.prompts?.instruction || '');
@@ -201,11 +201,11 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
     setIsFinal(saved?.platform === value && saved.format === 'final');
   }
   function preparePrompt(format: 'draft' | 'final') {
-    if (format === 'final' && !token) { authorize(); return; }
+    if (format === 'final' && !authorized) { authorize(); return; }
     void run(async () => {
       const result = await send<{ prompt: string }>(`${base}/prompts`, 'POST', {
         platform, sceneId: sceneId || undefined, instruction: instruction.trim() || undefined, format,
-      }, format === 'final' ? token : undefined);
+      });
       setPrompt(result.prompt);
       setIsFinal(format === 'final');
     });
@@ -233,9 +233,9 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
       <textarea aria-label="Prompt de produção" lang={isFinal ? 'en' : 'pt-BR'} disabled={busy} rows={13} maxLength={6000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Adapte um prompt ou escreva o seu." />
       <div className="form-actions start"><button className="btn secondary" disabled={!prompt.trim() || busy} onClick={() => void run(() => navigator.clipboard.writeText(prompt.trim()), 'Prompt copiado.')}><Copy size={16} /> Copiar</button>
         {!isFinal && <button className="btn secondary" disabled={!prompt || busy} onClick={() => {
-          if (!token) { authorize(); return; }
+          if (!authorized) { authorize(); return; }
           void run(async () => {
-            const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity: 'prompts', instruction: `Refine este prompt preservando os fatos e a intenção.\n${prompt.slice(0, 5800)}` }, token);
+            const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity: 'prompts', instruction: `Refine este prompt preservando os fatos e a intenção.\n${prompt.slice(0, 5800)}` });
             setPrompt(result.answer);
           });
         }}>Refinar com IA</button>}
@@ -250,9 +250,9 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
       {provider !== 'kling' && provider !== 'hailuo' && <Field label="Proporção da geração"><select value={generatorRatio} onChange={event => setGeneratorRatio(event.target.value as typeof generatorRatio)}><option>16:9</option><option>9:16</option></select></Field>}
       {imageMode && <Field label="Imagem inicial"><select value={imageId} onChange={event => setImageId(event.target.value)}><option value="">Selecione PNG ou JPEG</option>{detail.assets.filter(asset => ['image/png', 'image/jpeg'].includes(asset.mime) && asset.size <= 4 * 1024 * 1024).map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>}
       <div className="form-actions start"><button className="btn gold" disabled={busy || !prompt.trim() || !configured[provider] || ((provider === 'runway' || provider === 'kling') && !imageId) || (provider === 'runway' && prompt.length > 1000)} onClick={() => {
-        if (!token) { authorize(); return; }
+        if (!authorized) { authorize(); return; }
         void run(async () => {
-          await send(`${base}/generation`, 'POST', { provider, prompt, ratio: generatorRatio, imageId: imageMode && imageId ? imageId : undefined }, token);
+          await send(`${base}/generation`, 'POST', { provider, prompt, ratio: generatorRatio, imageId: imageMode && imageId ? imageId : undefined });
           await refresh();
         }, 'Geração enviada.');
       }}><Sparkles size={16} /> Iniciar geração</button></div>
@@ -260,8 +260,8 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
     {detail.generations.length > 0 && <section className="panel roomy form-stack"><div className="panel-title"><h2>Gerações deste projeto</h2></div>
       <div className="asset-list">{detail.generations.map(job => <div key={job.id}><div><strong>{generatorLabels[job.provider]}</strong><small>{job.error || (job.status === 'done' ? (job.assetId ? 'Importado no Asset Manager' : 'Mídia removida') : 'Aguardando o gerador')}</small></div>
         {job.status === 'pending' && <button className="btn secondary compact" disabled={busy} onClick={() => {
-          if (!token) { authorize(); return; }
-          void run(async () => { await send(`${base}/generation/${job.id}`, 'POST', undefined, token); await refresh(); }, 'Estado da geração atualizado.');
+          if (!authorized) { authorize(); return; }
+          void run(async () => { await send(`${base}/generation/${job.id}`, 'POST'); await refresh(); }, 'Estado da geração atualizado.');
         }}>Consultar e importar</button>}
       </div>)}</div>
     </section>}
@@ -287,7 +287,7 @@ function Review({ detail, busy, run, refresh, navigate }: ProductionProps) {
 }
 
 const statuses = { queued: 'Na fila', processing: 'Renderizando', failed: 'Falhou', done: 'Concluído' };
-function Exports({ detail, busy, token, authorize, run, refresh, navigate }: ProductionProps) {
+function Exports({ detail, busy, authorized, authorize, run, refresh, navigate }: ProductionProps) {
   const { settings } = detail.project;
   const output = dimensions(settings.resolution, settings.ratio, settings.width, settings.height);
   const active = detail.renders.some(render => ['queued', 'processing'].includes(render.status));
@@ -297,8 +297,8 @@ function Exports({ detail, busy, token, authorize, run, refresh, navigate }: Pro
       <div className="output">MP4 · H.264 · {output.width} × {output.height} · {settings.fps} FPS · {settings.duration}s</div>
       <p className="panel-note">A fila usa os takes e as faixas de áudio salvas no projeto. O FFmpeg ajusta a proporção e corta ou prolonga a entrega até a duração configurada.</p>
       <div className="form-actions start"><button className="btn gold" disabled={busy || active} onClick={() => {
-        if (!token) { authorize(); return; }
-        void run(async () => { await send(base, 'POST', undefined, token); await refresh(); }, 'Exportação adicionada à fila.');
+        if (!authorized) { authorize(); return; }
+        void run(async () => { await send(base, 'POST'); await refresh(); }, 'Exportação adicionada à fila.');
       }}><Clapperboard size={17} /> Renderizar MP4</button><button className="btn secondary" onClick={() => navigate('project')}>Editar parâmetros</button></div>
     </section>
     <section className="panel roomy form-stack"><div className="panel-title"><h2>Histórico de exportações</h2></div>

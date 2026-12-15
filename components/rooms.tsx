@@ -5,7 +5,7 @@ import { ArrowRight, Copy, Play, Save, Shield, Sparkles, Volume2 } from 'lucide-
 import { activities, animations, backgrounds, modeDirections, providerNames, studioFields } from '@/lib/studio';
 import { Empty, Field, TextField, request, send, assetUrl, type Detail, type Run } from './shared';
 
-export type RoomActions = { detail?: Detail; run: Run; refresh: () => Promise<void>; token: string; authorize: () => void; navigate: (page: string) => void };
+export type RoomActions = { detail?: Detail; run: Run; refresh: () => Promise<void>; authorized: boolean; authorize: () => void; navigate: (page: string) => void };
 type Values = Record<string, string>;
 type StudioProps = RoomActions & { id: string; detail: Detail; busy: boolean };
 
@@ -54,7 +54,7 @@ function PresetPreview({ preview, values, id }: { preview: string; values: Value
   </section>;
 }
 
-export function StudioRoom({ id, detail, run, refresh, token, authorize, navigate, busy }: StudioProps) {
+export function StudioRoom({ id, detail, run, refresh, authorized, authorize, navigate, busy }: StudioProps) {
   const studio = studioFields[id];
   const [values, setValues] = useState<Values>(() => ({
     ...Object.fromEntries((studio?.fields ?? []).filter(field => field.options).map(field => [field.key, field.options![0]])),
@@ -97,14 +97,14 @@ export function StudioRoom({ id, detail, run, refresh, token, authorize, navigat
       <div className="panel-title"><h2>Assistência de IA</h2><Sparkles size={18} /></div>
       <p className="panel-note">Usa o modelo associado à atividade, com as referências textuais do projeto. Requer provedor configurado e token administrativo.</p>
       <div className="form-actions start"><button className="btn secondary" disabled={busy} onClick={() => {
-        if (!token) { authorize(); return; }
+        if (!authorized) { authorize(); return; }
         void run(async () => {
           const instruction = Object.entries(values).filter(([key]) => !['reference', 'logoAsset', 'musicAsset', 'voiceAsset', 'sfxAsset'].includes(key)).map(([key, value]) => `${key}: ${value}`).join('\n').slice(0, 5200);
           const task = id === 'director' ? modeDirections[detail.project.mode]
             : id === 'repair' ? 'Prepare um plano de reparo e um prompt de regeneração com os aspectos que devem ser preservados.'
               : id === 'photo' ? 'Proponha um plano fotográfico para o produto com enquadramento, luz e fundo.'
                 : 'Proponha desenho de som, música, roteiro de voz e efeitos por take.';
-          const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity, instruction: `${task}\n${instruction}` }, token);
+          const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity, instruction: `${task}\n${instruction}` });
           setAnswer(result.answer);
         });
       }}><Sparkles size={16} /> Gerar orientação</button><button className="btn secondary" onClick={() => navigate(id === 'director' ? 'storyboard' : 'prompts')}>Abrir {id === 'director' ? 'storyboard' : 'prompts'} <ArrowRight size={15} /></button></div>
@@ -114,8 +114,8 @@ export function StudioRoom({ id, detail, run, refresh, token, authorize, navigat
       <p className="panel-note">Usa o roteiro da locução acima. Requer ELEVENLABS_API_KEY, ID da voz e autorização administrativa. O MP3 fica no Asset Manager.</p>
       <TextField label="ID da voz" value={voice} onChange={event => setVoice(event.target.value)} />
       <div className="form-actions start"><button className="btn secondary" disabled={busy || !voice.trim() || !values.voice?.trim()} onClick={() => {
-        if (!token) { authorize(); return; }
-        void run(async () => { await send(`${base}/tts`, 'POST', { text: values.voice, voiceId: voice.trim() }, token); await refresh(); }, 'Locução importada.');
+        if (!authorized) { authorize(); return; }
+        void run(async () => { await send(`${base}/tts`, 'POST', { text: values.voice, voiceId: voice.trim() }); await refresh(); }, 'Locução importada.');
       }}><Volume2 size={16} /> Gerar locução</button></div>
     </section>}
   </div>;
@@ -126,7 +126,7 @@ const providerLabels: Record<(typeof providerNames)[number], string> = {
 };
 type ProviderInfo = { providers: { id: keyof typeof providerLabels; configured: boolean }[]; assignments: { activity: keyof typeof activities; provider: keyof typeof providerLabels; model: string }[] };
 
-export function ProviderManager({ run, token, authorize }: RoomActions) {
+export function ProviderManager({ run, authorized, authorize }: RoomActions) {
   const [details, setDetails] = useState<ProviderInfo>();
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const [provider, setProvider] = useState('openrouter');
@@ -137,15 +137,15 @@ export function ProviderManager({ run, token, authorize }: RoomActions) {
   const [failure, setFailure] = useState('');
   useEffect(() => {
     let current = true;
-    if (token) void send<ProviderInfo>('/api/providers', 'GET', undefined, token).then(value => { if (current) setDetails(value); }).catch(error => { if (current) setFailure(error.message); });
+    if (authorized) void send<ProviderInfo>('/api/providers', 'GET').then(value => { if (current) setDetails(value); }).catch(error => { if (current) setFailure(error.message); });
     else { setDetails(undefined); setFailure(''); }
     return () => { current = false; };
-  }, [token]);
-  if (!token) return <section className="panel"><Empty icon="providers" title="Configuração administrativa" action={<button className="btn gold" onClick={authorize}><Shield size={16} /> Informar token</button>}>As chaves e URLs ficam nas variáveis do servidor. Use o token para consultar o estado, testar e associar modelos.</Empty></section>;
+  }, [authorized]);
+  if (!authorized) return <section className="panel"><Empty icon="providers" title="Configuração administrativa" action={<button className="btn gold" onClick={authorize}><Shield size={16} /> Informar token</button>}>As chaves e URLs ficam nas variáveis do servidor. Use o token para consultar o estado, testar e associar modelos.</Empty></section>;
   const operation = async (work: () => Promise<void>) => { setLoading(true); await run(work); setLoading(false); };
   return <div className="room-layout">
     <section className="panel roomy">
-      <div className="panel-title"><h2>Provedores</h2><button className="btn secondary compact" onClick={authorize}><Shield size={15} /> Alterar token</button></div>
+      <div className="panel-title"><h2>Provedores</h2><button className="btn secondary compact" onClick={authorize}><Shield size={15} /> Acesso administrativo</button></div>
       {failure && !details && <p role="alert" className="panel-note">{failure}</p>}
       <div className="provider-list">{providerNames.map(id => <button className={provider === id ? 'selected' : ''} key={id} onClick={() => { setProvider(id); setModel(''); setAnswer(''); }}><span>{providerLabels[id]}</span><small>{details?.providers.find(item => item.id === id)?.configured ? 'Configurado' : 'Credencial ou URL necessária'}</small></button>)}</div>
     </section>
@@ -156,9 +156,9 @@ export function ProviderManager({ run, token, authorize }: RoomActions) {
       }}>{Object.entries(activities).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></Field>
       <Field label="ID do modelo"><input value={model} onChange={event => setModel(event.target.value)} placeholder="namespace/modelo" list={provider === 'openrouter' ? 'openrouter-models' : undefined} /></Field>
       <datalist id="openrouter-models">{models.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</datalist>
-      {provider === 'openrouter' && <div className="form-actions start"><button className="btn secondary" disabled={loading} onClick={() => void operation(async () => { const result = await send<{ models: typeof models }>('/api/providers/catalog', 'GET', undefined, token); setModels(result.models); setAnswer(`${result.models.length} modelos carregados.`); })}>Consultar catálogo OpenRouter</button></div>}
-      <div className="form-actions start"><button className="btn secondary" disabled={loading || !model} onClick={() => void operation(async () => { const result = await send<{ answer: string }>('/api/providers/test', 'POST', { provider, model }, token); setAnswer(result.answer); })}>Testar conexão</button>
-        <button className="btn gold" disabled={loading || !model} onClick={() => void operation(async () => { await send('/api/providers', 'PUT', { activity, provider, model }, token); setDetails(await send<ProviderInfo>('/api/providers', 'GET', undefined, token)); setAnswer('Modelo associado à atividade.'); })}><Save size={16} /> Associar modelo</button></div>
+      {provider === 'openrouter' && <div className="form-actions start"><button className="btn secondary" disabled={loading} onClick={() => void operation(async () => { const result = await send<{ models: typeof models }>('/api/providers/catalog', 'GET'); setModels(result.models); setAnswer(`${result.models.length} modelos carregados.`); })}>Consultar catálogo OpenRouter</button></div>}
+      <div className="form-actions start"><button className="btn secondary" disabled={loading || !model} onClick={() => void operation(async () => { const result = await send<{ answer: string }>('/api/providers/test', 'POST', { provider, model }); setAnswer(result.answer); })}>Testar conexão</button>
+        <button className="btn gold" disabled={loading || !model} onClick={() => void operation(async () => { await send('/api/providers', 'PUT', { activity, provider, model }); setDetails(await send<ProviderInfo>('/api/providers', 'GET')); setAnswer('Modelo associado à atividade.'); })}><Save size={16} /> Associar modelo</button></div>
       {answer && <output className="output">{answer}</output>}
       {details?.assignments.map(entry => <small className="muted" key={entry.activity}>{activities[entry.activity]} · {providerLabels[entry.provider]} · {entry.model}</small>)}
     </section>

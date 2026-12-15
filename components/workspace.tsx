@@ -5,7 +5,7 @@ import { ArrowDownToLine, ArrowRight, ChevronDown, ChevronRight, Command, Menu, 
 import { defaultSettings, type Project } from '@/lib/schemas';
 import { modeDirections, modes, moduleGroups, modules } from '@/lib/studio';
 import { Dashboard, Projects } from './dashboard';
-import { Empty, Field, Modal, ModuleIcon, Notice, TextField, request, send, type Detail, type Run } from './shared';
+import { Empty, Field, Modal, ModuleIcon, Notice, TextField, RequestError, request, send, type Detail, type Run } from './shared';
 import { ProviderManager, StudioRoom } from './rooms';
 import { MotionLibrary } from './motion-library';
 import { UserManual } from './user-manual';
@@ -42,7 +42,7 @@ export function Workspace() {
   const [modal, setModal] = useState<'new' | 'search' | 'admin' | 'install'>();
   const [search, setSearch] = useState('');
   const [newMode, setNewMode] = useState<(typeof modes)[number]>(modes[0]);
-  const [token, setToken] = useState('');
+  const [authorized, setAuthorized] = useState(false);
   const [toast, setToast] = useState<Toast>();
   const [busy, setBusy] = useState(false);
   const [sidebar, setSidebar] = useState(false);
@@ -63,6 +63,7 @@ export function Workspace() {
       if (success) notify(success);
       return result;
     } catch (error) {
+      if (error instanceof RequestError && error.status === 401) { setAuthorized(false); setModal('admin'); }
       notify(error instanceof Error ? error.message : 'Não foi possível concluir a operação.', true);
       return undefined;
     } finally { setBusy(false); }
@@ -91,12 +92,16 @@ export function Workspace() {
 
   useEffect(() => {
     const saved = localStorage.getItem('texugo-active-project');
+    let checkingSession = true;
     sessionBoot.current ??= loadProjects().catch(error => {
       sessionBoot.current = undefined;
       throw error;
     });
     void sessionBoot.current.then(items => {
       if (!active.current && items.length) select(items.find(item => item.id === saved)?.id ?? items[0].id);
+      if (checkingSession) void request<{ authorized: boolean }>('/api/admin-session')
+        .then(result => { if (checkingSession && result.authorized) setAuthorized(true); })
+        .catch(() => {});
     }).catch(error => { setReady(false); notify(error.message, true); });
     const fromHash = () => {
       const target = location.hash.slice(1);
@@ -114,6 +119,7 @@ export function Workspace() {
     window.addEventListener('beforeinstallprompt', install);
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => {
+      checkingSession = false;
       window.removeEventListener('hashchange', fromHash);
       window.removeEventListener('keydown', keys);
       window.removeEventListener('beforeinstallprompt', install);
@@ -152,7 +158,13 @@ export function Workspace() {
   const name = page === 'project' ? detail?.project.name || 'Projeto' : modules.find(item => item.id === page)?.name;
   const requiresProject = !workspacePages.includes(page);
   const goToProject = (id: string) => { select(id); navigate('project'); };
-  const operations = { detail, run, refresh: async () => { await refresh(); await loadProjects(); }, token, authorize: () => setModal('admin'), navigate };
+  function authorize() {
+    setModal('admin');
+    if (authorized) void request<{ authorized: boolean }>('/api/admin-session')
+      .then(result => { if (!result.authorized) setAuthorized(false); })
+      .catch(() => {});
+  }
+  const operations = { detail, run, refresh: async () => { await refresh(); await loadProjects(); }, authorized, authorize, navigate };
 
   return <div className="app-shell">
     {sidebar && <button className="sidebar-overlay" onClick={() => setSidebar(false)} aria-label="Fechar navegação" />}
@@ -173,7 +185,7 @@ export function Workspace() {
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={15} /><strong>{name}</strong></div>
         <div className="top-actions">
           <button className="search-button" onClick={() => { setSearch(''); setModal('search'); }}><Search size={16} /><span>Buscar no estúdio...</span><kbd><Command size={11} /> K</kbd></button>
-          <button className={`icon-button shield ${token ? 'authorized' : ''}`} onClick={() => setModal('admin')} aria-label="Acesso administrativo" title="Acesso administrativo"><Shield size={18} /></button>
+          <button className={`icon-button shield ${authorized ? 'authorized' : ''}`} onClick={authorize} aria-label="Acesso administrativo" title="Acesso administrativo"><Shield size={18} /></button>
           <button className="avatar" title="Workspace local" aria-label="Abrir projetos do workspace" onClick={() => navigate('projects')}>T</button>
         </div>
       </header>
@@ -189,7 +201,7 @@ export function Workspace() {
           {page === 'motion' && <MotionLibrary key={selected} {...operations} />}
           {requiresProject && !detail && <section className="panel"><Empty title={selected ? 'Carregando projeto…' : 'Selecione ou crie um projeto'} icon={page} action={selected ? <button className="btn secondary" onClick={() => void run(() => refresh())}>Atualizar</button> : <button className="btn gold" onClick={() => setModal('new')}><Plus size={16} /> Novo projeto</button>}>{selected ? 'Buscando dados do workspace.' : 'Os dados deste módulo são salvos no projeto ativo.'}</Empty></section>}
           {detail && page === 'project' && <ProjectSettings key={selected} {...operations} detail={detail} onDelete={async () => { const list = await loadProjects(); select(list[0]?.id ?? ''); navigate('projects'); }} />}
-          {detail && page !== 'project' && requiresProject && <StudioRoom key={`${selected}:${page}`} id={page} detail={detail} run={run} refresh={operations.refresh} token={token} authorize={operations.authorize} navigate={navigate} busy={busy} />}
+          {detail && page !== 'project' && requiresProject && <StudioRoom key={`${selected}:${page}`} id={page} detail={detail} run={run} refresh={operations.refresh} authorized={authorized} authorize={operations.authorize} navigate={navigate} busy={busy} />}
           {detail && ['storyboard', 'timeline', 'assets', 'prompts', 'qc', 'exports'].includes(page) && <ProductionRoom key={`${selected}:${page}`} id={page} {...operations} detail={detail} busy={busy} />}
         </>}
       </div>
@@ -204,11 +216,29 @@ export function Workspace() {
       <div className="form-actions"><button type="button" className="btn secondary" onClick={() => setModal(undefined)}>Cancelar</button><button className="btn gold" disabled={busy}><Plus size={17} /> Criar projeto</button></div>
     </form></Modal>}
     {modal === 'search' && <Modal title="Buscar no estúdio" close={() => setModal(undefined)}><form onSubmit={event => { event.preventDefault(); const first = modules.find(item => item.name.toLowerCase().includes(search.toLowerCase())); if (first) navigate(first.id); }}><input aria-label="Buscar módulo" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Digite o nome de um módulo" /></form><div className="search-results">{modules.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item => <button key={item.id} onClick={() => navigate(item.id)}><ModuleIcon id={item.id} /><span>{item.name}</span><ArrowRight size={15} /></button>)}</div></Modal>}
-    {modal === 'admin' && <Modal title="Acesso administrativo" close={() => setModal(undefined)}><form className="form-stack" onSubmit={event => { event.preventDefault(); setToken(String(new FormData(event.currentTarget).get('token') ?? '').trim()); setModal(undefined); }}>
-      <p className="muted">Use o token definido no servidor para testar provedores, chamar IA e iniciar renderizações. O token fica em memória nesta aba.</p>
-      <TextField label="Token administrativo" name="token" type="password" autoFocus autoComplete="off" defaultValue={token} required />
-      <div className="form-actions">{token && <button type="button" className="btn secondary" onClick={() => { setToken(''); setModal(undefined); }}>Remover token</button>}<button className="btn gold"><Shield size={17} /> Usar token</button></div>
-    </form></Modal>}
+    {modal === 'admin' && <Modal title="Acesso administrativo" close={() => setModal(undefined)}>
+      {authorized ? <div className="form-stack">
+        <p className="muted">O acesso está ativo neste navegador por até quatro horas a partir da autorização.</p>
+        <div className="form-actions"><button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+          await send('/api/admin-session', 'DELETE');
+          setAuthorized(false);
+          setModal(undefined);
+        }, 'Acesso administrativo encerrado.')}>Encerrar sessão</button></div>
+      </div> : <form className="form-stack" onSubmit={event => {
+        event.preventDefault();
+        const token = String(new FormData(event.currentTarget).get('token') ?? '');
+        void run(async () => {
+          await (sessionBoot.current ?? loadProjects());
+          await send('/api/admin-session', 'POST', { token });
+          setAuthorized(true);
+          setModal(undefined);
+        }, 'Acesso administrativo autorizado.');
+      }}>
+        <p className="muted">Use o ADMIN_TOKEN definido no servidor. A sessão neste navegador dura quatro horas e continua após recarregar a página.</p>
+        <TextField label="Token administrativo" name="token" type="password" autoComplete="off" maxLength={1024} required />
+        <div className="form-actions"><button className="btn gold" disabled={busy}><Shield size={17} /> Usar token</button></div>
+      </form>}
+    </Modal>}
     {modal === 'install' && <Modal title="Instalar o estúdio" close={() => setModal(undefined)}><div className="form-stack muted"><p><strong>iPhone</strong> · No Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p><p><strong>Android e computador</strong> · Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.</p></div></Modal>}
   </div>;
 }

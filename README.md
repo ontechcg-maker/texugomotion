@@ -37,7 +37,7 @@ Estúdio audiovisual em português brasileiro, com Next.js, React, TypeScript, T
 
 ## Inteligência artificial
 
-Configure as variáveis no servidor. Use **AI Provider Manager → Informar token** para consultar o estado, buscar o catálogo OpenRouter, testar uma chamada curta e associar um ID de modelo por atividade. Direção, fotografia, áudio, reparo, roteiro e prompts têm configurações independentes. Atividades sem associação usam `OPENROUTER_MODEL`. Testes e chamadas assistidas consomem a cota diária e podem gerar cobranças no serviço externo.
+Configure as variáveis no servidor. Use **AI Provider Manager → Informar token** para consultar o estado, buscar o catálogo OpenRouter, testar uma chamada curta e associar um ID de modelo por atividade. Direção, fotografia, áudio, reparo, roteiro e prompts têm configurações independentes. Atividades sem associação usam `OPENROUTER_MODEL`. O acesso administrativo dura quatro horas no mesmo navegador e pode ser encerrado no menu do escudo. O token original permanece no servidor após a validação. Testes e chamadas assistidas consomem a cota diária e podem gerar cobranças no serviço externo.
 
 | Provedor textual | Configuração |
 | --- | --- |

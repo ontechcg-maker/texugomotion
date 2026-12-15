@@ -4,6 +4,8 @@ import { ZodError } from 'zod';
 import { db } from './db';
 
 const cookie = 'texugo_workspace';
+const adminCookie = 'texugo_admin';
+export const adminSessionSeconds = 4 * 60 * 60;
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -12,10 +14,53 @@ function constantEqual(a: string, b: string) {
   return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 }
 
-export function admin(req: NextRequest) {
+function adminToken() {
   const token = process.env.ADMIN_TOKEN;
   if (!token || token.length < 32) throw new HttpError(503, 'Configure ADMIN_TOKEN no servidor para habilitar operações administrativas.');
-  if (!constantEqual(req.headers.get('authorization') ?? '', `Bearer ${token}`)) throw new HttpError(401, 'Token administrativo inválido ou ausente.');
+  return token;
+}
+
+function adminSignature(owner: string, expires: number, token: string) {
+  const key = createHmac('sha256', process.env.SESSION_SECRET!).update(token).digest();
+  return createHmac('sha256', key).update(`texugo-admin-session:${owner}:${expires}`).digest('base64url');
+}
+
+export function hasAdminSession(req: NextRequest, owner: string) {
+  const token = process.env.ADMIN_TOKEN;
+  const value = req.cookies.get(adminCookie)?.value;
+  if (!value || !token || token.length < 32) return false;
+  const match = /^(\d{10,12})\.([\w-]{43})$/.exec(value);
+  if (!match) return false;
+  const expires = Number(match[1]);
+  return expires > Math.floor(Date.now() / 1000) && constantEqual(match[2], adminSignature(owner, expires, token));
+}
+
+export function admin(req: NextRequest, owner: string) {
+  const token = adminToken();
+  const authorization = req.headers.get('authorization');
+  if (authorization ? constantEqual(authorization, `Bearer ${token}`) : hasAdminSession(req, owner)) {
+    if (!authorization && req.method !== 'GET' && req.method !== 'HEAD') requireBrowserOrigin(req);
+    return;
+  }
+  throw new HttpError(401, 'Autorize a sessão com o token administrativo.');
+}
+
+export function requireBrowserOrigin(req: NextRequest) {
+  if (!req.headers.get('origin')) throw new HttpError(403, 'Origem da requisição inválida.');
+}
+
+export function adminSessionResponse(req: NextRequest, owner: string, supplied?: string) {
+  if (supplied !== undefined && !constantEqual(supplied, adminToken())) {
+    throw new HttpError(401, 'Token administrativo inválido.');
+  }
+  const res = NextResponse.json({ authorized: supplied !== undefined });
+  const expires = Math.floor(Date.now() / 1000) + adminSessionSeconds;
+  res.cookies.set(adminCookie, supplied === undefined ? '' : `${expires}.${adminSignature(owner, expires, adminToken())}`, {
+    httpOnly: true, sameSite: 'strict', secure: req.nextUrl.protocol === 'https:' ||
+      process.env.COOKIE_SECURE === 'true' || process.env.APP_ORIGIN?.startsWith('https://') === true,
+    path: '/api', maxAge: supplied === undefined ? 0 : adminSessionSeconds,
+  });
+  return res;
 }
 
 function session(req: NextRequest) {

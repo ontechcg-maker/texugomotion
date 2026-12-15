@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { db, transaction } from '@/lib/db';
 import { checkGeneration, downloadGeneration, generationConfig, generationProvider, submitGeneration, type GenerationProvider } from '@/lib/generation';
-import { admin, budget, HttpError, json, route } from '@/lib/http';
+import { admin, adminSessionResponse, budget, hasAdminSession, HttpError, json, requireBrowserOrigin, route } from '@/lib/http';
 import { assetPath, maxUpload, mediaTypes, receiveMedia, renderPath, streamFile } from '@/lib/media';
 import { activityInput, complete, modelFor, modelInput, openRouterCatalog, providerSummary } from '@/lib/providers';
 import { adaptPrompt, finalPromptSystem, finalPromptTask, readFinalPrompt } from '@/lib/prompts';
@@ -19,8 +19,8 @@ const daily = (env: string, fallback: number) => {
 const text = z.string().trim().min(1).max(6000);
 const voiceInput = z.object({ text, voiceId: z.string().regex(/^[A-Za-z0-9]{10,40}$/) });
 
-async function providers(req: NextRequest, action?: string) {
-  admin(req);
+async function providers(req: NextRequest, owner: string, action?: string) {
+  admin(req, owner);
   if (req.method === 'GET' && !action) {
     const { rows } = await db().query('SELECT activity,provider,model FROM provider_assignments ORDER BY activity');
     return { providers: providerSummary(), assignments: rows, elevenLabs: Boolean(process.env.ELEVENLABS_API_KEY) };
@@ -178,7 +178,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     return streamFile(assetPath(asset.id), asset.mime, req.headers.get('range'), req.nextUrl.searchParams.has('download') ? asset.name : undefined);
   }
   if (action === 'tts' && req.method === 'POST') {
-    admin(req);
+    admin(req, owner);
     const key = process.env.ELEVENLABS_API_KEY;
     if (!key) throw new HttpError(503, 'Configure ELEVENLABS_API_KEY no servidor.');
     const input = voiceInput.parse(await json(req));
@@ -193,7 +193,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
   }
   if (action === 'generation' && req.method === 'GET' && !item) return { configured: generationConfig() };
   if (action === 'generation' && req.method === 'POST' && !item) {
-    admin(req);
+    admin(req, owner);
     const input = z.object({ provider: generationProvider, prompt: text, ratio: z.enum(['16:9', '9:16']), imageId: uuid.optional() }).parse(await json(req));
     if (!generationConfig()[input.provider]) throw new HttpError(503, 'O gerador precisa de configuração no servidor.');
     const limit = { runway: 1000, kling: 2500, hailuo: 2000, luma: 5000, flux: 6000, veo: 6000 }[input.provider];
@@ -213,7 +213,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     return { id: generationId };
   }
   if (action === 'generation' && req.method === 'POST' && item) {
-    admin(req);
+    admin(req, owner);
     const generationId = uuid.parse(item);
     const { rows: [job] } = await db().query<{ provider: GenerationProvider; remote_id: string; status: string }>('SELECT provider,remote_id,status FROM generations WHERE id=$1 AND project_id=$2', [generationId, id]);
     if (!job) throw new HttpError(404, 'Geração não encontrada.');
@@ -239,7 +239,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
       platform: platformInput, sceneId: uuid.optional(), instruction: text.optional(),
       format: z.enum(['draft', 'final']).default('draft'),
     }).parse(await json(req));
-    if (input.format === 'final') admin(req);
+    if (input.format === 'final') admin(req, owner);
     const data = await projectData(id);
     const scene = data.scenes.find(candidate => candidate.id === input.sceneId);
     if (input.sceneId && !scene) throw new HttpError(404, 'Take não encontrado.');
@@ -257,7 +257,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     return { prompt: readFinalPrompt(input.platform, answer) };
   }
   if (action === 'ai' && req.method === 'POST') {
-    admin(req);
+    admin(req, owner);
     const input = z.object({ activity: activityInput, instruction: text }).parse(await json(req));
     const data = await projectData(id);
     const context = JSON.stringify({ description: project.description, mode: project.mode, settings: project.settings,
@@ -269,7 +269,7 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     return { answer: await complete(model.provider, model.model, `Contexto do projeto: ${context}\n\nTarefa: ${input.instruction}`) };
   }
   if (action === 'renders' && req.method === 'POST' && !item) {
-    admin(req);
+    admin(req, owner);
     return transaction(async client => {
       await client.query('SELECT id FROM projects WHERE id=$1 FOR UPDATE', [id]);
       const { rows: [current] } = await client.query<Project>('SELECT settings FROM projects WHERE id=$1', [id]);
@@ -298,7 +298,19 @@ async function handler(req: NextRequest, context: Context) {
   const [resource, id, action, item] = path;
   return route(req, async owner => {
     if (path.length > 4) throw new HttpError(404, 'Operação não encontrada.');
-    if (resource === 'providers' && path.length <= 2) return providers(req, id);
+    if (resource === 'admin-session' && path.length === 1) {
+      if (req.method === 'GET') return { authorized: hasAdminSession(req, owner) };
+      if (req.method === 'POST') {
+        requireBrowserOrigin(req);
+        const { token } = z.object({ token: z.string().trim().min(1).max(1024) }).parse(await json(req));
+        return adminSessionResponse(req, owner, token);
+      }
+      if (req.method === 'DELETE') {
+        requireBrowserOrigin(req);
+        return adminSessionResponse(req, owner);
+      }
+    }
+    if (resource === 'providers' && path.length <= 2) return providers(req, owner, id);
     if (resource === 'projects') {
       if (id) return projectRequest(req, owner, id, action, item);
       if (req.method === 'GET') {

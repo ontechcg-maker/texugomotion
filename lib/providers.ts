@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { db } from './db';
 import { HttpError } from './http';
@@ -31,7 +32,26 @@ export function providerSummary() {
 
 async function requestData(url: string, options: RequestInit = {}) {
   try {
-    const response = await fetch(url, { ...options, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000) });
+    const signal = AbortSignal.timeout(30_000);
+    const request: RequestInit = { ...options, cache: 'no-store', redirect: 'error', signal };
+    let response = await fetch(url, request);
+
+    if (response.status === 503) {
+      const retryAfter = response.headers.get('retry-after');
+      const seconds = Number(retryAfter);
+      const retryDelay = retryAfter === null ? 1_000
+        : Number.isFinite(seconds) ? seconds * 1_000
+          : Date.parse(retryAfter) - Date.now();
+      await response.body?.cancel().catch(() => {});
+      if (retryDelay <= 3_000) {
+        await delay(Math.max(500, retryDelay), undefined, { signal });
+        response = await fetch(url, request);
+      }
+    }
+
+    if (response.status === 503) {
+      throw new HttpError(503, 'O provedor de IA está temporariamente indisponível. Tente novamente em instantes.');
+    }
     if (!response.ok) throw new HttpError(502, `O provedor respondeu com HTTP ${response.status}.`);
     const length = Number(response.headers.get('content-length') ?? 0);
     if (length > 5_000_000) throw new HttpError(502, 'A resposta do provedor excede o limite.');

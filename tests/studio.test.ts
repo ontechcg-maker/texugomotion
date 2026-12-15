@@ -55,6 +55,31 @@ test('usa o contrato OpenAI para OpenRouter e restringe redirecionamentos', asyn
   assert.equal(await complete('openrouter', 'test/model', 'Teste'), 'OK');
 });
 
+test('repete a geração quando o provedor responde com indisponibilidade temporária', async context => {
+  const previous = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'chave-de-teste';
+  context.after(() => {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  });
+  let attempts = 0;
+  const fetchMock = context.mock.method(globalThis, 'fetch', (_url: string, options: RequestInit) => {
+    assert.equal(options.method, 'POST');
+    if (++attempts === 1) return Promise.resolve(new Response('Indisponível', { status: 503, headers: { 'Retry-After': '0' } }));
+    return Promise.resolve(Response.json({ choices: [{ message: { content: 'Abertura | 5 | Apresentação do produto' } }] }));
+  });
+  const answer = await complete('gemini', 'gemini-2.5-flash', 'Sugira um take.');
+  assert.equal(answer, 'Abertura | 5 | Apresentação do produto');
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test('respeita a espera indicada pelo provedor e explica a indisponibilidade', async context => {
+  const fetchMock = context.mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(new Response('Indisponível', { status: 503, headers: { 'Retry-After': '10' } })));
+  await assert.rejects(openRouterCatalog(), { status: 503, message: /temporariamente indisponível/ });
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
 test('contratos de geração oficiais mantêm credenciais restritas ao host do provedor', async context => {
   const { checkGeneration, downloadGeneration, submitGeneration } = await import('../lib/generation');
   const environment = { RUNWAY_API_KEY: 'runway-teste', GEMINI_API_KEY: 'gemini-teste', VEO_MODEL: 'veo-3.1-generate-preview', BFL_API_KEY: 'bfl-teste' };

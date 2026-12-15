@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adaptPrompt } from '../lib/prompts';
+import { adaptPrompt, finalPromptSystem, finalPromptTask, readFinalPrompt } from '../lib/prompts';
 import { defaultSettings, projectInput, sceneInput, settings } from '../lib/schemas';
 import { dimensions, modes, moduleIds, motionStyles, parseStoryboard, platforms } from '../lib/studio';
 import { complete, openRouterCatalog } from '../lib/providers';
@@ -30,7 +30,7 @@ test('adapta cada plataforma e preserva fatos, continuidade e limites de geraç�
   const project = projectInput.parse({ name: 'Estúdio', description: 'Embalagem azul.' });
   const scene = sceneInput.parse({ title: 'Detalhe', duration: 3 });
   const prompts = platforms.map(platform => adaptPrompt(platform, project, scene, { product: { traits: 'Rótulo branco.' } }, 'Luz lateral.'));
-  assert.equal(new Set(prompts).size, 9);
+  assert.equal(new Set(prompts).size, platforms.length);
   for (const prompt of prompts) {
     assert.match(prompt, /Take: Detalhe/);
     assert.match(prompt, /Embalagem azul/);
@@ -153,4 +153,37 @@ test('interpreta as tarefas Luma, Kling e Hailuo usando suas APIs', async contex
   assert.equal((await checkGeneration('kling', 'job-1')).state, 'done');
   assert.equal(await submitGeneration('hailuo', settings), '123');
   assert.equal((await checkGeneration('hailuo', '123')).state, 'done');
+});
+
+test('prepara um take em inglês com diretrizes diferentes para Higgsfield, Veo e Runway', async context => {
+  const project = projectInput.parse({ name: 'Estúdio', description: 'Embalagem azul.' });
+  const scene = sceneInput.parse({ title: 'Detalhe', notes: 'Mostre o rótulo “Sabor da Casa”.', camera: 'Dolly in', duration: 3 });
+  const records = { product: { traits: 'Rótulo branco.' }, prompts: { prompt: 'Rascunho antigo' } };
+  const higgsfield = finalPromptTask('Higgsfield', project, scene, records, 'Luz lateral.', true);
+  const veo = finalPromptTask('Google Flow / Veo', project, scene, records, '', false);
+  assert.match(higgsfield, /Platform: Higgsfield/);
+  assert.match(higgsfield, /one coherent camera movement/);
+  assert.match(higgsfield, /Sabor da Casa/);
+  assert.match(higgsfield, /Rótulo branco/);
+  assert.match(higgsfield, /"referenceImageAvailable":true/);
+  assert.doesNotMatch(higgsfield, /Rascunho antigo/);
+  assert.match(veo, /diegetic sound/);
+  assert.throws(() => readFinalPrompt('Runway', 'a'.repeat(1001)), /até 1000 caracteres/);
+
+  const previous = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'chave-de-teste';
+  context.after(() => {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  });
+  const expected = 'A slow dolly in reveals the white “Sabor da Casa” label on the blue package under side lighting.';
+  context.mock.method(globalThis, 'fetch', (_url: string, options: RequestInit) => {
+    const { messages } = JSON.parse(String(options.body));
+    assert.match(messages[0].content, /in English/);
+    assert.match(messages[0].content, /exact on-screen text/);
+    assert.equal(messages[1].content, higgsfield);
+    return Promise.resolve(Response.json({ choices: [{ message: { content: `Prompt: ${expected}` } }] }));
+  });
+  const answer = await complete('gemini', 'gemini-2.5-flash', higgsfield, 4096, finalPromptSystem);
+  assert.equal(readFinalPrompt('Higgsfield', answer), expected);
 });

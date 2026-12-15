@@ -4,7 +4,7 @@ export const modes = [
   'Brand Film', 'Social Ads Factory', 'Scene Repair',
 ] as const;
 
-export const platforms = ['Google Flow / Veo', 'Kling AI', 'Runway', 'Luma AI', 'Hailuo', 'FLUX', 'Midjourney', 'Suno', 'ElevenLabs'] as const;
+export const platforms = ['Google Flow / Veo', 'Higgsfield', 'Kling AI', 'Runway', 'Luma AI', 'Hailuo', 'FLUX', 'Midjourney', 'Suno', 'ElevenLabs'] as const;
 export const ratios = ['16:9', '9:16', '1:1', '4:5', '21:9', 'Personalizada'] as const;
 export const resolutions = ['HD', 'Full HD', 'QHD', '4K', 'Personalizada'] as const;
 export const fonts = ['Arial', 'Georgia', 'Times New Roman', 'Verdana', 'Trebuchet MS', 'Courier New', 'system-ui', 'monospace'];

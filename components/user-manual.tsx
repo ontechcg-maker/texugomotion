@@ -57,8 +57,8 @@ const chapters: {
     content: <>
       <ol>
         <li>Na <strong>Motion Library</strong>, selecione um dos 60 estilos para assistir à demonstração. Use <strong>Usar neste projeto</strong> para salvar a referência.</li>
-        <li>No <strong>Prompt Architect</strong>, escolha a <strong>Plataforma</strong> e o <strong>Take</strong>. Clique em <strong>Adaptar prompt</strong>, revise o texto e use <strong>Copiar</strong> ou <strong>Salvar</strong>.</li>
-        <li>Em fluxos externos como Midjourney ou Suno, cole o prompt no serviço, baixe o resultado e importe-o no <strong>Asset Manager</strong>. Vincule-o ao take ou à faixa de áudio.</li>
+        <li>No <strong>Prompt Architect</strong>, escolha a <strong>Plataforma</strong> e o <strong>Take</strong>. Clique em <strong>Gerar prompt em inglês</strong>, revise o texto e use <strong>Copiar</strong> ou <strong>Salvar</strong>. Use o token administrativo para gerar o prompt final.</li>
+        <li>Em fluxos externos como Higgsfield, Midjourney ou Suno, cole o prompt no serviço, baixe o resultado e importe-o no <strong>Asset Manager</strong>. Vincule-o ao take ou à faixa de áudio.</li>
       </ol>
       <p>A demonstração ilustra o movimento. O estilo salvo orienta o projeto e os prompts. A exportação usa as mídias associadas e os recursos aplicados no editor.</p>
     </>,

@@ -84,13 +84,14 @@ export async function openRouterCatalog() {
   return parsed.data.data;
 }
 
-export async function complete(provider: Provider, model: string, instruction: string, maxTokens = 900) {
+const defaultSystem = 'Você é diretor audiovisual. Responda em português brasileiro. Preserve a identidade dos produtos, embalagens, logotipos e personagens. Use somente fatos comerciais explicitamente fornecidos. Identifique informações ausentes para revisão humana.';
+
+export async function complete(provider: Provider, model: string, instruction: string, maxTokens = 900, system = defaultSystem) {
   const { key, base } = connect(provider);
   if (!base || (!key && provider !== 'ollama' && provider !== 'compatible')) throw new HttpError(503, 'Provedor sem configuração no servidor.');
   const endpoint = new URL(base);
   if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new HttpError(503, 'URL do provedor inválida.');
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const system = 'Você é diretor audiovisual. Responda em português brasileiro. Preserve a identidade dos produtos, embalagens, logotipos e personagens. Use somente fatos comerciais explicitamente fornecidos. Identifique informações ausentes para revisão humana.';
   const anthropic = provider === 'anthropic';
   if (anthropic) {
     headers['x-api-key'] = key!;
@@ -110,8 +111,11 @@ export async function complete(provider: Provider, model: string, instruction: s
   return answer.trim();
 }
 
-export async function modelFor(activity: string) {
-  const { rows: [record] } = await db().query<{ provider: Provider; model: string }>('SELECT provider,model FROM provider_assignments WHERE activity=$1', [activity]);
+export async function modelFor(activity: string, ...alternatives: string[]) {
+  const { rows: [record] } = await db().query<{ provider: Provider; model: string }>(
+    'SELECT provider,model FROM provider_assignments WHERE activity=ANY($1::text[]) ORDER BY array_position($1::text[], activity) LIMIT 1',
+    [[activity, ...alternatives]],
+  );
   if (record) return record;
   if (!process.env.OPENROUTER_MODEL) throw new HttpError(503, 'Defina o modelo padrão OpenRouter ou associe um modelo à atividade.');
   return { provider: 'openrouter' as const, model: process.env.OPENROUTER_MODEL };

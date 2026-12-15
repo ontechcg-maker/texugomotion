@@ -7,7 +7,7 @@ import { checkGeneration, downloadGeneration, generationConfig, generationProvid
 import { admin, budget, HttpError, json, route } from '@/lib/http';
 import { assetPath, maxUpload, mediaTypes, receiveMedia, renderPath, streamFile } from '@/lib/media';
 import { activityInput, complete, modelFor, modelInput, openRouterCatalog, providerSummary } from '@/lib/providers';
-import { adaptPrompt } from '@/lib/prompts';
+import { adaptPrompt, finalPromptSystem, finalPromptTask, readFinalPrompt } from '@/lib/prompts';
 import { moduleInput, platformInput, projectInput, providerInput, sceneInput, uuid, type Asset, type Project } from '@/lib/schemas';
 import { assetColumns, ownedProject, projectColumns, projectData, sceneColumns } from '@/lib/store';
 
@@ -235,7 +235,11 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     }
   }
   if (action === 'prompts' && req.method === 'POST') {
-    const input = z.object({ platform: platformInput, sceneId: uuid.optional(), instruction: text.optional() }).parse(await json(req));
+    const input = z.object({
+      platform: platformInput, sceneId: uuid.optional(), instruction: text.optional(),
+      format: z.enum(['draft', 'final']).default('draft'),
+    }).parse(await json(req));
+    if (input.format === 'final') admin(req);
     const data = await projectData(id);
     const scene = data.scenes.find(candidate => candidate.id === input.sceneId);
     if (input.sceneId && !scene) throw new HttpError(404, 'Take não encontrado.');
@@ -243,7 +247,14 @@ async function projectRequest(req: NextRequest, owner: string, id: string, actio
     const records = Object.fromEntries(Object.entries(data.records).map(([key, values]) => [key,
       Object.fromEntries(Object.entries(values).map(([field, value]) => [field, assetNames.get(value) ?? value])),
     ]));
-    return { prompt: adaptPrompt(input.platform, project, scene, records, input.instruction ?? '') };
+    if (input.format === 'draft') return { prompt: adaptPrompt(input.platform, project, scene, records, input.instruction ?? '') };
+    if (!scene) throw new HttpError(422, 'Selecione um take para gerar o prompt final.');
+    const model = await modelFor('prompts', 'direcao', 'roteiro');
+    const referenceImage = data.assets.some(asset => asset.id === scene.assetId && asset.mime.startsWith('image/'));
+    const task = finalPromptTask(input.platform, project, scene, records, input.instruction ?? '', referenceImage);
+    await budget('ai', daily('DAILY_AI_LIMIT', 30));
+    const answer = await complete(model.provider, model.model, task, 4096, finalPromptSystem);
+    return { prompt: readFinalPrompt(input.platform, answer) };
   }
   if (action === 'ai' && req.method === 'POST') {
     admin(req);

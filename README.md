@@ -7,7 +7,7 @@ Estúdio audiovisual em português brasileiro, com Next.js, React, TypeScript, T
 1. Crie um projeto com um dos 11 modos e defina a proporção, a resolução, a duração e o FPS da entrega. O modo orienta os prompts e a direção assistida. Quick Commercial começa com 10 segundos. Social Ads Factory começa em 9:16.
 2. Importe referências no Asset Manager. Registre no Briefing, Brand Kit, Product Lock e Character Lock o que precisa permanecer consistente. Adicione somente as características comerciais verificadas.
 3. Use o AI Creative Director para montar a estratégia, o conceito e a direção de arte. Os estúdios de imagem e movimento salvam propriedades no projeto. As sugestões de IA precisam de revisão editorial.
-4. Cadastre os takes no Storyboard Studio, individualmente ou em lote. É possível sugerir um plano com o modelo de roteiro e revisar o resultado antes de inserir os takes. Selecione um take no Prompt Architect para criar e guardar o prompt correspondente. Gere na plataforma configurada ou copie o prompt para uso externo.
+4. Cadastre os takes no Storyboard Studio, individualmente ou em lote. É possível sugerir um plano com o modelo de roteiro e revisar o resultado antes de inserir os takes. No Prompt Architect, escolha a plataforma e o take, clique em **Gerar prompt em inglês** e use **Copiar** ou **Salvar**. Gere na plataforma configurada ou copie o prompt para uso externo.
 5. Importe os arquivos gerados e associe-os aos takes. Ajuste duração, ponto de entrada e ordem na timeline. No Sound Design Studio, associe música, locução e efeitos.
 6. Use o Scene Repair para documentar a correção de um take e preparar a regeneração. Revise a entrega no Quality Control. No Export Center, informe o token administrativo e enfileire o MP4.
 
@@ -22,7 +22,7 @@ Estúdio audiovisual em português brasileiro, com Next.js, React, TypeScript, T
 | Lighting, VFX, Transition, Color, Background e Logo Animation | Pré-visualizações, propriedades e adaptação de prompts. Exportação aplica gradações predefinidas e Fade. É possível visualizar um logotipo importado |
 | Brand Kit, Product Lock e Character Lock | Identidade, características verificadas, restrições e associação de referências. Os locks são instruções de continuidade para prompts, com verificação humana |
 | Storyboard, Timeline e Asset Manager | Takes persistentes com imagem ou vídeo, duração, ponto de entrada e ordenação. Importação, visualização, download e exclusão de arquivos sem associação |
-| Prompt Architect | Adaptação local para nove plataformas, prompts editáveis por projeto ou take, cópia, refinamento assistido e acompanhamento de geração |
+| Prompt Architect | Prompts finais em inglês por take, rascunhos locais em português, cópia, edição e acompanhamento de geração |
 | Sound Design | Planejamento de trilha, locução e efeitos, geração ElevenLabs com ID da voz, mixagem de três faixas importadas |
 | Scene Repair e Quality Control | Diagnóstico e prompt de correção com IA opcional. Checklist editorial e verificações de configuração, mídia e duração |
 | Export Center e AI Provider Manager | Fila persistente, histórico, MP4 e download, catálogo OpenRouter, teste e seleção de modelo por atividade |
@@ -50,11 +50,14 @@ Configure as variáveis no servidor. Use **AI Provider Manager → Informar toke
 
 O contexto enviado ao provedor textual inclui briefing, configurações, notas e takes. A análise automática de imagens de referência ainda depende de um fluxo manual de descrição. Anexe imagens ao Veo ou Runway quando precisar de referência visual na geração.
 
+O botão **Gerar prompt em inglês** usa o modelo da atividade **Prompts**. Sem essa associação, ele usa o primeiro modelo disponível entre **Direção criativa** e **Roteiro e storyboard**, antes do padrão OpenRouter. A operação requer token administrativo e consome a cota de texto. **Adaptar prompt** prepara um rascunho em português sem chamada de IA. Nomes de marca, rótulos e falas literais mantêm o idioma original.
+
 ### Plataformas de mídia
 
 | Plataforma | Fluxo disponível |
 | --- | --- |
 | Google Flow / Veo | Prompt copiável para Flow. Geração Veo pela API Gemini com `GEMINI_API_KEY` e `VEO_MODEL` habilitado na conta |
+| Higgsfield | Prompt final copiável, com direção de ação e câmera. Selecione o modelo e anexe a referência no Higgsfield, depois importe o vídeo no Asset Manager. |
 | Runway | Prompt copiável ou Gen-4 Turbo com `RUNWAY_API_KEY`, imagem PNG/JPEG de até 4 MiB, 5 segundos por take e prompt de até 1.000 caracteres |
 | FLUX | Prompt copiável ou FLUX 1.1 Pro com `BFL_API_KEY`, saída JPEG 1024 × 576 ou 576 × 1024 |
 | ElevenLabs | Prompt/texto copiável ou locução com `ELEVENLABS_API_KEY` e ID de voz, no Sound Design Studio |

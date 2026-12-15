@@ -183,15 +183,33 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
   const [sceneId, setSceneId] = useState('');
   const [instruction, setInstruction] = useState(detail.records.prompts?.instruction || '');
   const [prompt, setPrompt] = useState(detail.records.prompts?.prompt || '');
+  const [isFinal, setIsFinal] = useState(false);
   const recordKey = sceneId ? `prompts:${sceneId}` : 'prompts';
   function chooseTake(id: string) {
     setSceneId(id);
     const record = detail.records[id ? `prompts:${id}` : 'prompts'];
     setPrompt(record?.prompt ?? '');
+    setIsFinal(record?.format === 'final');
     setInstruction(record?.instruction ?? '');
     if (record?.platform) setPlatform(record.platform);
   }
   const base = `/api/projects/${detail.project.id}`;
+  function choosePlatform(value: string) {
+    setPlatform(value);
+    const saved = detail.records[recordKey];
+    setPrompt(saved?.platform === value ? saved.prompt ?? '' : '');
+    setIsFinal(saved?.platform === value && saved.format === 'final');
+  }
+  function preparePrompt(format: 'draft' | 'final') {
+    if (format === 'final' && !token) { authorize(); return; }
+    void run(async () => {
+      const result = await send<{ prompt: string }>(`${base}/prompts`, 'POST', {
+        platform, sceneId: sceneId || undefined, instruction: instruction.trim() || undefined, format,
+      }, format === 'final' ? token : undefined);
+      setPrompt(result.prompt);
+      setIsFinal(format === 'final');
+    });
+  }
   const provider = generators[platform];
   const imageMode = provider === 'veo' || provider === 'runway' || provider === 'kling';
   const [configured, setConfigured] = useState<Partial<Record<GenerationProvider, boolean>>>({});
@@ -199,26 +217,30 @@ function Prompts({ detail, busy, run, refresh, navigate, token, authorize }: Pro
   const [imageId, setImageId] = useState('');
   useEffect(() => { void request<{ configured: typeof configured }>(`${base}/generation`).then(response => setConfigured(response.configured)).catch(() => {}); }, [base]);
   return <div className="room-layout">
-    <section className="panel roomy form-stack"><div className="panel-title"><h2>Adaptar prompt</h2></div>
-      <Field label="Plataforma"><select value={platform} onChange={event => setPlatform(event.target.value)}>{platforms.map(item => <option key={item}>{item}</option>)}</select></Field>
-      <Field label="Take"><select value={sceneId} onChange={event => chooseTake(event.target.value)}><option value="">Direção geral</option>{detail.scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select></Field>
-      <Field label="Instrução adicional"><textarea rows={4} value={instruction} maxLength={4000} onChange={event => setInstruction(event.target.value)} /></Field>
-      <div className="form-actions start"><button className="btn gold" disabled={busy} onClick={() => void run(async () => { const result = await send<{ prompt: string }>(`${base}/prompts`, 'POST', { platform, sceneId: sceneId || undefined, instruction: instruction.trim() || undefined }); setPrompt(result.prompt); })}><Sparkles size={16} /> Adaptar prompt</button></div>
-      <p className="panel-note">Use o prompt na plataforma de geração e importe o resultado. A locução ElevenLabs também pode ser gerada no Sound Design Studio quando o servidor estiver configurado.</p>
+    <section className="panel roomy form-stack"><div className="panel-title"><h2>Plataforma e take</h2></div>
+      <Field label="Plataforma"><select value={platform} disabled={busy} onChange={event => choosePlatform(event.target.value)}>{platforms.map(item => <option key={item}>{item}</option>)}</select></Field>
+      <Field label="Take"><select value={sceneId} disabled={busy} onChange={event => chooseTake(event.target.value)}><option value="">Direção geral</option>{detail.scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select></Field>
+      <Field label="Instrução adicional"><textarea rows={4} value={instruction} disabled={busy} maxLength={4000} onChange={event => setInstruction(event.target.value)} /></Field>
+      <div className="form-actions start">
+        <button className="btn gold" disabled={busy || !sceneId} onClick={() => preparePrompt('final')}><Sparkles size={16} /> Gerar prompt em inglês</button>
+        <button className="btn secondary" disabled={busy} onClick={() => preparePrompt('draft')}>Adaptar prompt</button>
+      </div>
+      <p className="panel-note">{sceneId ? 'O prompt final usa o modelo de texto configurado no estúdio e requer o token administrativo.' : 'Selecione um take para gerar o prompt em inglês.'} A opção Adaptar prompt cria um rascunho em português.</p>
+      {platform === 'Higgsfield' && <p className="panel-note">Copie o prompt e cole no Higgsfield. Escolha o modelo e anexe a referência lá, se necessário.</p>}
       <button className="text-link" onClick={() => navigate('assets')}>Importar resultado <ArrowRight size={15} /></button>
     </section>
-    <section className="panel roomy form-stack"><div className="panel-title"><h2>Prompt de produção</h2></div>
-      <textarea aria-label="Prompt de produção" rows={13} maxLength={6000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Adapte um prompt ou escreva o seu." />
-      <div className="form-actions start"><button className="btn secondary" disabled={!prompt} onClick={() => void run(() => navigator.clipboard.writeText(prompt), 'Prompt copiado.')}><Copy size={16} /> Copiar</button>
-        <button className="btn secondary" disabled={!prompt || busy} onClick={() => {
+    <section className="panel roomy form-stack"><div className="panel-title"><h2>{isFinal ? 'Prompt final em inglês' : 'Prompt de produção'}</h2></div>
+      <textarea aria-label="Prompt de produção" lang={isFinal ? 'en' : 'pt-BR'} disabled={busy} rows={13} maxLength={6000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Adapte um prompt ou escreva o seu." />
+      <div className="form-actions start"><button className="btn secondary" disabled={!prompt.trim() || busy} onClick={() => void run(() => navigator.clipboard.writeText(prompt.trim()), 'Prompt copiado.')}><Copy size={16} /> Copiar</button>
+        {!isFinal && <button className="btn secondary" disabled={!prompt || busy} onClick={() => {
           if (!token) { authorize(); return; }
           void run(async () => {
             const result = await send<{ answer: string }>(`${base}/ai`, 'POST', { activity: 'prompts', instruction: `Refine este prompt preservando os fatos e a intenção.\n${prompt.slice(0, 5800)}` }, token);
             setPrompt(result.answer);
           });
-        }}>Refinar com IA</button>
+        }}>Refinar com IA</button>}
         <button className="btn gold" disabled={!prompt || busy} onClick={() => void run(async () => {
-          await send(`${base}/records`, 'PUT', { module: recordKey, values: { platform, instruction, prompt } }); await refresh();
+          await send(`${base}/records`, 'PUT', { module: recordKey, values: { platform, instruction, prompt, format: isFinal ? 'final' : 'draft' } }); await refresh();
         }, 'Prompt salvo.')}><Save size={16} /> Salvar</button>
       </div>
     </section>

@@ -149,3 +149,59 @@ test('consulta o manual no celular sem criar projeto', async ({ page }) => {
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 });
+
+test('gera, copia e salva o prompt final do take escolhido', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await expect(page.getByText('Sistema operacional')).toBeVisible();
+  const create = await page.request.post('/api/projects', { data: { name: 'Prompt final de teste' } });
+  expect(create.ok()).toBeTruthy();
+  const { project } = await create.json();
+  const api = `/api/projects/${project.id}`;
+  try {
+    const take = await page.request.post(`${api}/scenes`, { data: { title: 'Detalhe', notes: 'Frasco azul', duration: 4 } });
+    expect(take.ok()).toBeTruthy();
+    const { scenes } = await page.request.get(api).then(response => response.json());
+    const sceneId = scenes[0].id;
+
+    const input = { platform: 'Higgsfield', sceneId, format: 'final' };
+    expect((await page.request.post(`${api}/prompts`, { data: input })).status()).toBe(401);
+    expect((await page.request.post(`${api}/prompts`, { data: { ...input, sceneId: undefined }, headers: { authorization: `Bearer ${process.env.TEST_ADMIN_TOKEN}` } })).status()).toBe(422);
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Prompt Architect', exact: true }).click();
+    const final = page.getByRole('button', { name: 'Gerar prompt em inglês' });
+    await expect(final).toBeDisabled();
+    await page.getByRole('combobox', { name: 'Take', exact: true }).selectOption(sceneId);
+    await page.getByRole('combobox', { name: 'Plataforma' }).selectOption('Higgsfield');
+    await final.click();
+    const auth = page.getByRole('dialog', { name: 'Acesso administrativo' });
+    await auth.getByLabel('Token administrativo').fill(process.env.TEST_ADMIN_TOKEN!);
+    await auth.getByRole('button', { name: 'Usar token' }).click();
+
+    const english = 'A slow dolly in reveals the blue bottle under soft light.';
+    await page.route(`**${api}/prompts`, route => {
+      expect(route.request().postDataJSON()).toEqual(input);
+      return route.fulfill({ json: { prompt: english } });
+    });
+    await final.click();
+    await expect(page.getByRole('heading', { name: 'Prompt final em inglês' })).toBeVisible();
+    const editor = page.getByRole('textbox', { name: 'Prompt de produção' });
+    await expect(editor).toHaveValue(english);
+    await page.getByRole('button', { name: 'Copiar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Prompt copiado');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(english);
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Prompt salvo');
+
+    await page.reload();
+    await page.getByRole('combobox', { name: 'Take', exact: true }).selectOption(sceneId);
+    await expect(editor).toHaveValue(english);
+    await expect(page.getByRole('combobox', { name: 'Plataforma' })).toHaveValue('Higgsfield');
+    await page.getByRole('combobox', { name: 'Plataforma' }).selectOption('Google Flow / Veo');
+    await expect(editor).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Copiar', exact: true })).toBeDisabled();
+  } finally {
+    await page.request.delete(api);
+  }
+});
